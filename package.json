@@ -5,7 +5,7 @@
   "main": "index.js",
   "type": "commonjs",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "start": "node index.js",
@@ -14,15 +14,11 @@
   },
   "dependencies": {
     "@google/genai": "2.32.0",
-    "@whiskeysockets/baileys": "6.7.24",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
     "dotenv": "16.6.1",
     "pino": "9.14.0",
     "qrcode-terminal": "0.12.0",
     "sharp": "0.34.5",
-    "sql.js": "1.13.0",
-    "libsignal": "file:vendor/libsignal-6.0.0.tgz"
-  },
-  "overrides": {
-    "libsignal": "$libsignal"
+    "sql.js": "1.13.0"
   }
 }
