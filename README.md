@@ -1,2 +1,78 @@
-# raymon-whatsapp-bot
-RAYMON BOT — WhatsApp bot with Baileys, Gemini AI, moderation and media tools.
+# RAYMON BOT
+
+A private-first, all-in-one WhatsApp multi-device bot built with JavaScript, Baileys, Google Gemini and an on-disk SQLite database. This is a real Node.js process; it is not a website or a WhatsApp Business API assistant.
+
+## Requirements
+
+- Bot-Hosting.net Node.js runtime set to **Node 20 or newer**. The provider currently lets deployments choose a Node runtime version.
+- Persistent project files. Keep `data/` and `tmp/` on the deployment volume across restarts. Do not use an ephemeral scratch directory for `data/`.
+- A separate WhatsApp account for RAYMON BOT. Pairing links that account as a companion device.
+- A Google Gemini API key for AI features. Core commands work without it.
+- Optional system `ffmpeg` for animated video stickers/audio conversion. These commands return a clear error if FFmpeg is unavailable.
+
+The provider documents Node.js hosting, a configurable runtime version and persistent project storage/backups. Its current free plan lists 256 MB RAM, 512 MB storage and manual renewal every four days; that is not uninterrupted 24/7 hosting. Use a plan with enough resources and renewal behavior for your intended uptime. Confirm available Node versions and resources in your own deployment panel before starting.
+
+## Upload and start on Bot-Hosting.net
+
+1. Create a **Node.js** deployment and select Node **20 or newer** in its runtime/startup settings.
+2. Upload `RAYMON_BOT.zip` using the file manager and unarchive it. Move the files inside the extracted `raymon-bot` folder into the deployment root so `index.js` and `package.json` are directly in `/home/container`.
+3. In the startup settings, use entry file `index.js` and start command `npm start`. The host should install dependencies from `package.json`; if your panel uses a full shell start line, use `npm install && npm start`.
+4. Copy `.env.example` to `.env` if the panel supports file uploads, or add the variables below in the panel's environment-variable settings. Never put real keys in a public file or send them in chat.
+5. Start the deployment. If `PAIRING_NUMBER` is set, the console prints a pairing code; enter it on the **separate bot account's WhatsApp** under **Linked devices → Link a device → Link with phone number instead**. Or leave it blank and scan the QR code from **Linked devices → Link a device**.
+6. Wait for the console to say `RAYMON BOT connected to WhatsApp`. Keep the `data/` folder intact so the session is restored after restarts.
+
+### Required environment variables
+
+| Variable | Value |
+| --- | --- |
+| `OWNER_NUMBER` | Owner's WhatsApp number with country code, digits only (for example `2348012345678`) |
+| `PAIRING_NUMBER` | Separate bot account's WhatsApp number with country code, digits only |
+| `GEMINI_API_KEY` | Google AI Studio/Gemini API key; optional if AI is not needed |
+
+Optional: `GEMINI_MODEL`, `TMDB_API_KEY`, `GIPHY_API_KEY`, `GENIUS_ACCESS_TOKEN`, `AUDD_API_TOKEN`, `DATA_DIR`, `AUTH_DIR`, `TEMP_DIR`, and `LOG_LEVEL`. TMDB, GIPHY, and Genius credentials are only used for their corresponding searches. TMDB returns movie information, not movie files; Genius returns song-page search results, not MP3s. Arbitrary copyrighted media downloads are not implemented.
+
+## First commands
+
+- `.menu` or `.help` — categorized command list
+- `.owner` and `.settings` — owner controls
+- `.mode private` — default access mode; `.mode public` to allow command use by others
+- `.statusreact on` — allow automatic status reactions; `.statusreact off` to disable
+- `.ai What can you do?` — ask Gemini
+- `.ping`, `.uptime`, `.botinfo` — basic diagnostics
+
+In a group, address the bot by mentioning it, replying to it, or using its name. It does not answer every unrelated group message. Natural-language action requests are translated into a registered command and then pass through the same owner/group-admin checks as a prefix command.
+
+## Feature behavior and limits
+
+- **Private mode:** only the verified owner can use bot commands. All automated group moderation and welcome/goodbye actions are suspended in this mode. In public mode, a group admin can enable each group feature. The owner can still operate explicit settings and moderation commands.
+- **Status reactions:** limited to 30 reactions per hour with a delay and duplicate tracking. Configure a fixed emoji, a random list, or excluded contacts with `.setemoji` and `.statusexclude`. WhatsApp/Baileys may reject or change status reaction behavior; successful support must be confirmed in a live linked account.
+- **Status saving:** reply directly to a photo/video status with `.savestatus`. This works only if WhatsApp includes the media in the quoted message delivered to the bot. It cannot retrieve expired, hidden or otherwise unavailable status media. Files are temporary and removed after delivery.
+- **Group moderation:** `.kick`, `.promote`, `.demote`, `.warn`, `.antilink`, `.antispam`, `.antiflood`, `.welcome`, `.goodbye`, `.setrules`, `.rules`, `.grouplock`, and `.groupunlock`. Manual moderation checks sender and bot admin rights. Automated message removal requires the bot to be a group admin. Flood and duplicate tracking is in memory, so it resets when the process restarts.
+- **Games:** `.quiz [question-count] [seconds-per-question]`, `.quiz stop`, `.answer A|B|C|D`, `.guess start` / `.guess 1–20`, `.leaderboard`, `.trivia`, `.joke`, `.riddle`, `.fact`, and `.challenge`. Scores persist; an active round resets after restart.
+- **Media:** `.sticker` and `.toimage` require replying to media. Still-image conversions use Sharp; animated video stickers and `.audioconvert` need system FFmpeg and may not be available on every plan/image. `.gif`, `.music`, and `.movie` require their optional API keys.
+- **No economy:** there are no wallets, bank, currency, jobs, rewards or robbery features.
+
+## Security and storage
+
+- Never commit `.env`, `data/auth/`, or `data/raymon.sqlite`. The included `.gitignore` excludes them.
+- Baileys auth state is saved locally by its multi-file auth helper with directory/file permissions restricted by the process. **It is still a sensitive linked-device credential and is not application-encrypted**; limit host account access, keep the deployment private, and never share its auth files or logs. Removing `data/auth/` logs the bot out and requires pairing again.
+- Only `OWNER_NUMBER` can change owner settings. API keys are read from the host environment and are never sent into chat. Logs avoid message content and apply common secret-field redaction.
+- Database writes use a small SQLite-compatible WASM database exported atomically to `data/raymon.sqlite`; no paid database service is required.
+- Keep backups private because they contain linked-device credentials and bot settings.
+
+## Checks
+
+Run locally with Node 20+:
+
+```sh
+npm install
+npm run check
+npm test
+npm start
+```
+
+Automated tests cover syntax, command registration, owner authorization, private/public mode changes, persistent database state, Gemini mock responses, and image sticker conversion. WhatsApp login/pairing, status reactions, group permissions, live Gemini credentials, host FFmpeg availability, and actual Bot-Hosting.net deployment require live configuration/testing.
+
+## WhatsApp connection note
+
+Baileys is an unofficial WhatsApp Web protocol library and is not affiliated with WhatsApp/Meta. Use the separate account and follow WhatsApp's terms. Avoid bulk messaging or spam. The account owner is responsible for protecting the linked-device session.
