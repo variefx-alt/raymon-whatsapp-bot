@@ -82,3 +82,13 @@ Baileys is an unofficial WhatsApp Web protocol library and is not affiliated wit
 This release bundles the exact libsignal runtime source used by the pinned Baileys version in `vendor/libsignal-6.0.0.tgz`. An npm override installs that local archive, avoiding the Git fetch blocked by the host. Keep `vendor/`, `package.json`, and `package-lock.json` together when updating. The archive includes the upstream GPL-3.0 license and source; see `vendor/README.md`.
 
 Stop the bot, upload the updated project files (including `vendor/`), and start again. Preserve your `.env` and `data/` directory. Do not enable unrestricted Git downloads or delete your authentication directory to resolve this install error.
+
+## Menu, public access and status update
+
+This owner-requested release switches an existing installation to public mode and enables status views/reactions **once** on its first start. Subsequent `.mode private`, `.statusview off` and `.statusreact off` choices persist. Owner-only controls and group admin checks remain enforced.
+
+The verified owner may send prefix commands from the linked account in self-chat, groups and ordinary DMs. Bot replies are excluded using persisted message IDs. Other users may use public commands. Group AI still requires a name/mention/reply, or `.ai`. Command reactions use ⚡; requests are limited to 12 commands per user per 30 seconds.
+
+`.menu` uses compact category boxes; `.help command` shows descriptions, usage and permissions. `.vv` sends quoted ordinary media to the requesting user's DM. Only the owner may use `.vv country-code-number` to select another recipient. It rejects view-once media, including wrapped media; it cannot retrieve expired media.
+
+`.statusstats` shows received events, view/reaction submissions and failures. The first eligible received status is processed without an artificial wait, followed by 1.5-second spacing and a persistent 30/hour cap. Status recipients are supplied explicitly and processing is recorded only after successful submission. WhatsApp delivery is not guaranteed by the send call: live validation with a contact is required. A zero received count means this linked device has not received a supported status event. No unrelated DM is sent to status owners.
