@@ -51,7 +51,7 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
 }
 
 module.exports=[
-  cmd('vv','Send available quoted photo/video, including view-once, to your own DM','.vv (reply to media)',forwardAvailableMedia),
+  cmd('vv','Send available quoted photo/video, including view-once, to your own DM','.vv (reply to media)',(ctx,args)=>forwardAvailableMedia(ctx,args)),
   cmd('sticker','Convert a replied image or short video into a WhatsApp sticker','.sticker (reply to image/video)',async(ctx)=>{
     const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply to an image or video with .sticker. Animated stickers need FFmpeg installed on the host.'};
     const input=await getBuffer(media,ctx.config.maxMediaBytes);const out=await temp(ctx,'webp');
