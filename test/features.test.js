@@ -18,7 +18,7 @@ test('owner prefix commands work in groups and other DMs but not statuses',()=>{
 test('view-once wrappers and flagged media are rejected',async()=>{
  for(const message of [{viewOnceMessage:{message:{imageMessage:{}}}},{ephemeralMessage:{message:{viewOnceMessageV2:{message:{videoMessage:{}}}}}},{imageMessage:{viewOnce:true}}]){
  assert.throws(()=>quotedMedia({quoted:{message}}),/View-once/);
- const result=await commandMap.get('vv').execute({quoted:{message}},[]);assert.equal(result.ok,false);
+ const result=await commandMap.get('vv').execute({config:{},quoted:{message}},[]);assert.equal(result.ok,false);
  }
 });
 test('status includes recipient, records success afterward and prevents duplicates',async()=>{
@@ -52,4 +52,16 @@ test('pair validates owner context, numbers, duplicates and session cap',async()
  assert.equal((await manager.pair({config:{ownerNumber:'222'}},'12345678901')).ok,false);
  manager.sessions.set('12345678901',{});assert.equal((await manager.pair(ctx,'12345678901')).ok,false);
  manager.sessions.set('2',{});manager.sessions.set('3',{});assert.equal((await manager.pair(ctx,'12345678902')).ok,false);
+});
+
+test('vv forwards available view-once media only to the owner and honors persistent disable',async()=>{
+ const {forwardAvailableMedia}=require('../commands/media').mediaHelpers;
+ const database=db();let downloads=0;const sent=[];
+ const ctx={config:{ownerNumber:'111',maxMediaBytes:500},senderNumber:'111',db:database,quoted:{message:{viewOnceMessageV2:{message:{imageMessage:{mediaKey:Buffer.from('key'),directPath:'/media',viewOnce:true}}}}},sock:{sendMessage:async(...args)=>sent.push(args)}};
+ const download=async()=>{downloads++;return Buffer.from('image');};
+ assert.equal((await forwardAvailableMedia(ctx,[],download)).ok,true);assert.equal(sent[0][0],'111@s.whatsapp.net');assert.equal(sent[0][1].viewOnce,undefined);
+ await commandMap.get('disable').execute(ctx,['.vv']);assert.equal((await forwardAvailableMedia(ctx,[],download)).ok,false);assert.equal(downloads,1);
+ await commandMap.get('enable').execute(ctx,['.vv']);assert.equal((await forwardAvailableMedia({...ctx,senderNumber:'222'},[],download)).ok,false);
+ assert.equal((await forwardAvailableMedia(ctx,['222'],download)).ok,false);
+ const unavailable={...ctx,quoted:{message:{imageMessage:{viewOnce:true}}}};assert.equal((await forwardAvailableMedia(unavailable,[],download)).ok,false);
 });
