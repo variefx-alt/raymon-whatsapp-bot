@@ -1,8 +1,8 @@
 const cmd = (name, description, usage, execute, extra={}) => ({ name, description, usage, category:'General', execute, ...extra });
 
 module.exports = [
-  cmd('menu','Show the categorized command menu','.menu', async ctx => {const {helpText}=require('../lib/commands');return { ok:true, message:`🤖 *RAYMON BOT — COMMAND MENU*\nMode: *${ctx.db.get('mode','private').toUpperCase()}*\n\n${helpText()}\n\nTip: reply to me or say “Raymon …” to use Gemini when it is configured.` };}),
-  cmd('help','Show command usage and permission notes','.help [category]', async (ctx,args) => {const {helpText}=require('../lib/commands');return { ok:true, message:`📘 *RAYMON BOT HELP*\n${helpText(args[0]) || 'No commands found in that category.'}` };}),
+  cmd('menu','Show the categorized command menu','.menu', async ctx => {const {helpText}=require('../lib/commands');return { ok:true, message:`╭──〔 ⚡ *RAYMON BOT* 〕\n│ RAYMON BOT — COMMAND MENU\n│ Mode: ${ctx.db.get('mode','private').toUpperCase()}\n│ Prefix: .  •  Uptime: ${formatDuration(process.uptime())}\n╰──────────────\n\n${helpText()}\n\n🔐 Owner • 🛡️ Group admin\nUse .help command for details.\nAI: .ai your question` };}),
+  cmd('help','Show command usage and permission notes','.help [category]', async (ctx,args) => {const {helpText}=require('../lib/commands');return { ok:true, message:`📘 *RAYMON BOT HELP*\n${helpText(args.join(' ')) || 'No commands found in that category.'}` };}),
   cmd('ping','Check bot responsiveness','.ping', async () => ({ ok:true, message:'🏓 Pong! RAYMON BOT is responding.' })),
   cmd('uptime','Show bot uptime','.uptime', async ctx => ({ ok:true, message:`⏱️ Uptime: ${formatDuration(process.uptime())}\nMemory: ${Math.round(process.memoryUsage().rss/1024/1024)} MB RSS` })),
   cmd('botinfo','Show bot name, mode and runtime info','.botinfo', async ctx => ({ ok:true, message:`🤖 *${ctx.config.name}*\nWhatsApp connection: ${ctx.connected?'online':'starting'}\nMode: ${ctx.db.get('mode','private').toUpperCase()}\nGemini: ${ctx.ai?.available?'configured':'not configured'}\nNode.js: ${process.version}\nCommands: ${ctx.commandCount}` })),

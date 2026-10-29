@@ -8,6 +8,7 @@ function targetFrom(ctx,args){
 function groupConfig(ctx){return ctx.db.group(ctx.jid)}
 function save(ctx,c){ctx.db.setGroup(ctx.jid,c)}
 module.exports=[
+
   cmd('kick','Remove a mentioned or quoted member','.kick @member',async()=>({ok:false,message:'Mention a member.'})),
   cmd('promote','Promote a mentioned or quoted member to admin','.promote @member',async()=>({ok:false,message:'Mention a member.'})),
   cmd('demote','Remove admin rights from a mentioned or quoted member','.demote @member',async()=>({ok:false,message:'Mention a member.'})),
@@ -43,4 +44,10 @@ module.exports[1].execute=async(ctx,args)=>moderate(ctx,args,'promote','promote'
 module.exports[2].execute=async(ctx,args)=>moderate(ctx,args,'demote','demote');
 module.exports[0].adminOnly=module.exports[1].adminOnly=module.exports[2].adminOnly=true;
 module.exports[0].botAdmin=module.exports[1].botAdmin=module.exports[2].botAdmin=true;
-async function moderate(ctx,args,action,label){const who=targetFrom(ctx,args);if(!who)return {ok:false,message:`Mention or reply to the member you want to ${label}.`};await ctx.sock.groupParticipantsUpdate(ctx.jid,[who],action);return {ok:true,message:`✅ @${who.split('@')[0]} was ${action==='remove'?'removed':action+'d'}.`,mentions:[who]};}
+async function moderate(ctx,args,action,label){const who=targetFrom(ctx,args);if(!who)return {ok:false,message:`Mention or reply to the member you want to ${label}.`};const results=await ctx.sock.groupParticipantsUpdate(ctx.jid,[who],action);if(results?.some(r=>String(r.status)!=='200'))return {ok:false,message:'WhatsApp did not apply that change. Check the target and admin permissions.'};return {ok:true,message:`✅ @${who.split('@')[0]} was ${action==='remove'?'removed':action+'d'}.`,mentions:[who]};}
+
+module.exports.push(cmd('delete','Delete the quoted message when permitted','.delete (reply to message)',async ctx=>{
+ if(!ctx.quoted?.key?.id)return {ok:false,message:'Reply to the message you want deleted.'};
+ await ctx.sock.sendMessage(ctx.jid,{delete:{...ctx.quoted.key,remoteJid:ctx.jid}});
+ return {ok:true,message:'🗑️ Delete request submitted.'};
+},{adminOnly:true,botAdmin:true}));
