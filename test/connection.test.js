@@ -23,3 +23,16 @@ test('registered sessions do not request another code',async()=>{
  const {bot,sock,calls}=fixture();bot.authState.creds.registered=true;
  await bot.onConnection({qr:'test'},sock);assert.equal(calls(),0);
 });
+
+test('same-account commands require verified owner self-chat and ignore bot echoes',()=>{
+ const {acceptSelfCommand}=require('../lib/bot');
+ const config={ownerNumber:'12345678901',prefix:'.'};
+ const sock={user:{id:'12345678901:2@s.whatsapp.net',lid:'555@lid'}};
+ const msg={key:{fromMe:true,id:'manual1',remoteJid:'12345678901@s.whatsapp.net'},message:{conversation:'.menu'}};
+ assert.equal(acceptSelfCommand(msg,sock,config),true);
+ assert.equal(acceptSelfCommand(msg,sock,config,['manual1']),false);
+ assert.equal(acceptSelfCommand(msg,sock,{...config,ownerNumber:'999'}),false);
+ assert.equal(acceptSelfCommand({...msg,key:{...msg.key,remoteJid:'999@s.whatsapp.net'}},sock,config),false);
+ assert.equal(acceptSelfCommand({...msg,key:{...msg.key,remoteJid:'555@lid'}},sock,config),true);
+ assert.equal(acceptSelfCommand({...msg,message:{conversation:'ordinary message'}},sock,config),false);
+});
