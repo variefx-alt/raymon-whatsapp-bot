@@ -4,7 +4,9 @@
   "description": "Private-first WhatsApp multi-device bot powered by Baileys and Gemini",
   "main": "index.js",
   "type": "commonjs",
-  "engines": { "node": ">=20.0.0" },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node index.js",
     "check": "node --check index.js && node --check lib/bot.js && node --check lib/database.js && node --check lib/commands.js && node --check commands/general.js && node --check commands/owner.js && node --check commands/moderation.js && node --check commands/fun.js && node --check commands/media.js && node --check commands/ai.js",
@@ -17,6 +19,10 @@
     "pino": "9.14.0",
     "qrcode-terminal": "0.12.0",
     "sharp": "0.34.5",
-    "sql.js": "1.13.0"
+    "sql.js": "1.13.0",
+    "libsignal": "file:vendor/libsignal-6.0.0.tgz"
+  },
+  "overrides": {
+    "libsignal": "$libsignal"
   }
 }

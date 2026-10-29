@@ -76,3 +76,9 @@ Automated tests cover syntax, command registration, owner authorization, private
 ## WhatsApp connection note
 
 Baileys is an unofficial WhatsApp Web protocol library and is not affiliated with WhatsApp/Meta. Use the separate account and follow WhatsApp's terms. Avoid bulk messaging or spam. The account owner is responsible for protecting the linked-device session.
+
+## Fix for hosting error EALLOWGIT
+
+This release bundles the exact libsignal runtime source used by the pinned Baileys version in `vendor/libsignal-6.0.0.tgz`. An npm override installs that local archive, avoiding the Git fetch blocked by the host. Keep `vendor/`, `package.json`, and `package-lock.json` together when updating. The archive includes the upstream GPL-3.0 license and source; see `vendor/README.md`.
+
+Stop the bot, upload the updated project files (including `vendor/`), and start again. Preserve your `.env` and `data/` directory. Do not enable unrestricted Git downloads or delete your authentication directory to resolve this install error.
