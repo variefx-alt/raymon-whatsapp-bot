@@ -54,14 +54,14 @@ test('pair validates owner context, numbers, duplicates and session cap',async()
  manager.sessions.set('2',{});manager.sessions.set('3',{});assert.equal((await manager.pair(ctx,'12345678902')).ok,false);
 });
 
-test('vv forwards available view-once media only to the owner and honors persistent disable',async()=>{
+test('vv sends available media to each requester DM and honors owner disable',async()=>{
  const {forwardAvailableMedia}=require('../commands/media').mediaHelpers;
  const database=db();let downloads=0;const sent=[];
- const ctx={config:{ownerNumber:'111',maxMediaBytes:500},senderNumber:'111',db:database,quoted:{message:{viewOnceMessageV2:{message:{imageMessage:{mediaKey:Buffer.from('key'),directPath:'/media',viewOnce:true}}}}},sock:{sendMessage:async(...args)=>sent.push(args)}};
+ const ctx={config:{ownerNumber:'111',maxMediaBytes:500},sender:'111@s.whatsapp.net',senderNumber:'111',db:database,quoted:{message:{viewOnceMessageV2:{message:{imageMessage:{mediaKey:Buffer.from('key'),directPath:'/media',viewOnce:true}}}}},sock:{sendMessage:async(...args)=>sent.push(args)}};
  const download=async()=>{downloads++;return Buffer.from('image');};
  assert.equal((await forwardAvailableMedia(ctx,[],download)).ok,true);assert.equal(sent[0][0],'111@s.whatsapp.net');assert.equal(sent[0][1].viewOnce,undefined);
  await commandMap.get('disable').execute(ctx,['.vv']);assert.equal((await forwardAvailableMedia(ctx,[],download)).ok,false);assert.equal(downloads,1);
- await commandMap.get('enable').execute(ctx,['.vv']);assert.equal((await forwardAvailableMedia({...ctx,senderNumber:'222'},[],download)).ok,false);
+ await commandMap.get('enable').execute(ctx,['.vv']);assert.equal((await forwardAvailableMedia({...ctx,senderNumber:'222',sender:'222@s.whatsapp.net'},[],download)).ok,true);assert.equal(sent.at(-1)[0],'222@s.whatsapp.net');
  assert.equal((await forwardAvailableMedia(ctx,['222'],download)).ok,false);
  const unavailable={...ctx,quoted:{message:{imageMessage:{viewOnce:true}}}};assert.equal((await forwardAvailableMedia(unavailable,[],download)).ok,false);
 });
