@@ -1,4 +1,5 @@
 const fs=require('node:fs');
+const {downloadVerifiedMedia,safeMediaCode}=require('../lib/media-download');
 const path=require('node:path');
 const os=require('node:os');
 const {spawn}=require('node:child_process');
@@ -9,7 +10,7 @@ const cmd=(name,description,usage,execute,extra={})=>({name,description,usage,ca
 async function streamToBuffer(stream,limit){const chunks=[];let length=0;for await(const chunk of stream){length+=chunk.length;if(length>limit)throw new Error('Media exceeds the configured 50 MB limit.');chunks.push(chunk);}return Buffer.concat(chunks);}
 function unwrap(m){if(!m)return null;if(m.viewOnceMessage||m.viewOnceMessageV2||m.viewOnceMessageV2Extension)throw new Error('View-once media cannot be exported.');if(m.ephemeralMessage)return unwrap(m.ephemeralMessage.message);if(m.imageMessage?.viewOnce||m.videoMessage?.viewOnce)throw new Error('View-once media cannot be exported.');return m;}
 function quotedMedia(ctx){const m=unwrap(ctx.quoted?.message||ctx.quotedMessage);if(!m)return null;for(const [type,key] of [['image','imageMessage'],['video','videoMessage'],['sticker','stickerMessage'],['audio','audioMessage']])if(m[key])return {type,message:m[key]};return null;}
-async function getBuffer(media,limit){return streamToBuffer(await downloadContentFromMessage(media.message,media.type),limit);}
+async function getBuffer(media,limit){return downloadVerifiedMedia(media,limit);}
 function ffmpeg(args){return new Promise((resolve,reject)=>{const p=spawn('ffmpeg',args,{stdio:['ignore','ignore','pipe']});let err='';p.stderr.on('data',d=>{err+=d.toString();if(err.length>2500)err=err.slice(-2500)});p.on('error',e=>reject(new Error(e.code==='ENOENT'?'FFmpeg is not installed on this host.':e.message)));p.on('close',code=>code===0?resolve():reject(new Error(`FFmpeg failed: ${err.slice(-500)}`)));});}
 async function temp(ctx,ext){fs.mkdirSync(ctx.config.tempDir,{recursive:true,mode:0o700});return path.join(ctx.config.tempDir,`raymon-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`);}
 async function imageToSticker(buffer){return sharp(buffer,{limitInputPixels:40_000_000}).resize(512,512,{fit:'inside',withoutEnlargement:true}).webp({quality:82}).toBuffer();}
@@ -34,9 +35,10 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
   const media=availableQuotedMedia(ctx);
   if(!media||!media.message.mediaKey||(!media.message.directPath&&!media.message.url))return {ok:false,message:'Reply to an available photo/video with .vv. WhatsApp has not supplied downloadable media here; expired or unavailable media cannot be recovered.'};
   let data;
-  try{data=await download(media,ctx.config.maxMediaBytes);}catch{
-    ctx.logger?.warn?.({phase:'download',mediaType:media.type},'Requested media download failed');
-    return {ok:false,message:'The media download failed. A newly sent view-once item can still be unavailable to linked devices; this does not mean it expired. Ask the sender to resend it as ordinary media to test delivery.'};
+  try{data=await download(media,ctx.config.maxMediaBytes);}catch(error){
+    const code=safeMediaCode(error);
+    ctx.logger?.warn?.({phase:'download',mediaType:media.type,code},'Requested media download failed');
+    return {ok:false,message:`Media download failed (${code}). This is a download/decryption failure, not proof that the media expired.`};
   }
   if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv was disabled; delivery cancelled.'};
   try{
@@ -63,7 +65,7 @@ module.exports=[
   cmd('mediainfo','Show information about replied media','.mediainfo (reply to media)',async ctx=>{const media=quotedMedia(ctx);if(!media)return {ok:false,message:'Reply to an image, video, sticker, or audio with .mediainfo.'};const m=media.message;return {ok:true,message:`📁 Type: ${media.type}\nMIME: ${m.mimetype||'unknown'}\nSize: ${m.fileLength?`${Math.ceil(Number(m.fileLength)/1024)} KB`:'not provided'}\nDuration: ${m.seconds?`${m.seconds} sec`:'—'}\nCaption: ${m.caption||'—'}`};}),
   cmd('savestatus','Save an image/video status by replying to that status with this command','.savestatus (reply to a status)',async ctx=>{
     if(!ctx.isOwner)return {ok:false,message:'Only the verified owner can save statuses.'};const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply directly to a photo or video status with .savestatus. WhatsApp must provide the quoted media to the bot.'};
-    const b=await getBuffer(media,ctx.config.maxMediaBytes);const ext=media.type==='image'?'jpg':'mp4',file=await temp(ctx,ext);try{fs.writeFileSync(file,b,{mode:0o600});const target=`${ctx.config.ownerNumber}@s.whatsapp.net`;await ctx.sock.sendMessage(target,media.type==='image'?{image:{url:file},caption:'Saved status photo'}:{video:{url:file},caption:'Saved status video'},{messageId:undefined});return {ok:true,message:'📤 Status media submitted to your private chat; visible delivery is not confirmed.',sentToOwner:true};}finally{fs.rmSync(file,{force:true});}
+    let b;try{b=await getBuffer(media,ctx.config.maxMediaBytes);}catch(error){return {ok:false,message:`Status download failed (${safeMediaCode(error)}).`};}const ext=media.type==='image'?'jpg':'mp4',file=await temp(ctx,ext);try{fs.writeFileSync(file,b,{mode:0o600});const target=`${ctx.config.ownerNumber}@s.whatsapp.net`;await ctx.sock.sendMessage(target,media.type==='image'?{image:{url:file},caption:'Saved status photo'}:{video:{url:file},caption:'Saved status video'},{messageId:undefined});return {ok:true,message:'📤 Status media submitted to your private chat; visible delivery is not confirmed.',sentToOwner:true};}finally{fs.rmSync(file,{force:true});}
   },{ownerOnly:true}),
   cmd('status','List status features and privacy limits','.status',async()=>({ok:true,message:'📸 *Status tools*\n• .statusview on|off — auto views\n• .statusstats — delivery diagnostics\n• .statusreact on|off — automatic reactions to new statuses\n• .savestatus — reply to a photo/video status where WhatsApp includes the quoted media\n\nI cannot retrieve hidden/expired statuses or bypass WhatsApp privacy settings. Status media is temporary and removed after delivery.'})),
   cmd('gif','Search a GIF by phrase (requires GIPHY_API_KEY)','.gif search terms',async(ctx,args)=>{if(!ctx.config.giphyApiKey)return {ok:false,message:'GIF search needs optional GIPHY_API_KEY.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .gif search terms'};const url=new URL('https://api.giphy.com/v1/gifs/search');url.search=new URLSearchParams({api_key:ctx.config.giphyApiKey,q,limit:'1',rating:'pg'});const r=await fetch(url);if(!r.ok)throw new Error('GIF provider request failed');const data=await r.json();const gif=data.data?.[0]?.images?.original?.mp4;if(!gif)return {ok:true,message:'No GIF result found.'};await ctx.sock.sendMessage(ctx.jid,{video:{url:gif},gifPlayback:true,caption:`GIF: ${q}`},{quoted:ctx.message});return {ok:true,sent:true};}),
