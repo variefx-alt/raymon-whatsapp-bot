@@ -27,22 +27,23 @@ function availableQuotedMedia(ctx){
   return null;
 }
 async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
-  if(!ctx.config.ownerNumber||ctx.senderNumber!==ctx.config.ownerNumber)return {ok:false,message:'Only the verified owner can use .vv.'};
+  const target=ctx.sender;
+  if(!target||!/@(s\.whatsapp\.net|lid)$/.test(target))return {ok:false,message:'I could not identify your private WhatsApp chat.'};
   if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv is disabled. Use .enable .vv to turn it on.'};
-  if(args.length)return {ok:false,message:'Reply to the media with .vv. It is sent only to your configured owner DM.'};
+  if(args.length)return {ok:false,message:'Reply to the media with .vv. It is sent only to your own DM.'};
   const media=availableQuotedMedia(ctx);
   if(!media||!media.message.mediaKey||(!media.message.directPath&&!media.message.url))return {ok:false,message:'Reply to an available photo/video with .vv. WhatsApp has not supplied downloadable media here; expired or unavailable media cannot be recovered.'};
   try{
     const data=await download(media,ctx.config.maxMediaBytes);
     // Check again in case the owner disabled the command during download.
     if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv was disabled; delivery cancelled.'};
-    await ctx.sock.sendMessage(`${ctx.config.ownerNumber}@s.whatsapp.net`,{[media.type]:data,caption:'⚡ RAYMON BOT • Requested media'});
+    await ctx.sock.sendMessage(target,{[media.type]:data,caption:'⚡ RAYMON BOT • Requested media'});
     return {ok:true,message:'✅ Media sent to your private chat.'};
   }catch{return {ok:false,message:'WhatsApp could not provide or deliver that media. It may have expired or become unavailable.'};}
 }
 
 module.exports=[
-  cmd('vv','Send available quoted photo/video, including view-once, to the owner DM','.vv (reply to media)',forwardAvailableMedia,{ownerOnly:true}),
+  cmd('vv','Send available quoted photo/video, including view-once, to your own DM','.vv (reply to media)',forwardAvailableMedia),
   cmd('sticker','Convert a replied image or short video into a WhatsApp sticker','.sticker (reply to image/video)',async(ctx)=>{
     const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply to an image or video with .sticker. Animated stickers need FFmpeg installed on the host.'};
     const input=await getBuffer(media,ctx.config.maxMediaBytes);const out=await temp(ctx,'webp');
