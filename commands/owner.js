@@ -2,6 +2,10 @@ const cmd = (name, description, usage, execute) => ({ name, description, usage, 
 const onOff = value => ['on','off'].includes(String(value).toLowerCase());
 
 module.exports = [
+  ...['disable','enable'].map(action=>cmd(action,`${action} the owner media forwarding command`,`.${action} .vv`,async(ctx,args)=>{
+    if(args.length!==1||args[0].replace(/^\./,'').toLowerCase()!=='vv')return {ok:false,message:`Usage: .${action} .vv`};
+    ctx.db.set('feature.vv',action==='enable');return {ok:true,message:`.vv is now ${action==='enable'?'enabled':'disabled'}.`};
+  })),
   cmd('pair','Link an additional WhatsApp account','.pair country-code-number',async(ctx,args)=>ctx.sessions?ctx.sessions.pair(ctx,args[0]):{ok:false,message:'Pairing is only available on the main bot.'}),
   cmd('statusview','Toggle automatic viewing of received statuses','.statusview on|off',async(ctx,args)=>{
     if(!onOff(args[0]))return {ok:false,message:'Usage: .statusview on or .statusview off'};

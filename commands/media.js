@@ -15,17 +15,34 @@ async function temp(ctx,ext){fs.mkdirSync(ctx.config.tempDir,{recursive:true,mod
 async function imageToSticker(buffer){return sharp(buffer,{limitInputPixels:40_000_000}).resize(512,512,{fit:'inside',withoutEnlargement:true}).webp({quality:82}).toBuffer();}
 async function stickerToImage(buffer){return sharp(buffer).png().toBuffer();}
 
+function availableQuotedMedia(ctx){
+  let m=ctx.quoted?.message||ctx.quotedMessage;
+  for(let depth=0;m&&depth<8;depth++){
+    const inner=m.ephemeralMessage?.message||m.viewOnceMessage?.message||m.viewOnceMessageV2?.message||m.viewOnceMessageV2Extension?.message;
+    if(inner){m=inner;continue;}
+    if(m.imageMessage)return {type:'image',message:m.imageMessage};
+    if(m.videoMessage)return {type:'video',message:m.videoMessage};
+    return null;
+  }
+  return null;
+}
+async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
+  if(!ctx.config.ownerNumber||ctx.senderNumber!==ctx.config.ownerNumber)return {ok:false,message:'Only the verified owner can use .vv.'};
+  if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv is disabled. Use .enable .vv to turn it on.'};
+  if(args.length)return {ok:false,message:'Reply to the media with .vv. It is sent only to your configured owner DM.'};
+  const media=availableQuotedMedia(ctx);
+  if(!media||!media.message.mediaKey||(!media.message.directPath&&!media.message.url))return {ok:false,message:'Reply to an available photo/video with .vv. WhatsApp has not supplied downloadable media here; expired or unavailable media cannot be recovered.'};
+  try{
+    const data=await download(media,ctx.config.maxMediaBytes);
+    // Check again in case the owner disabled the command during download.
+    if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv was disabled; delivery cancelled.'};
+    await ctx.sock.sendMessage(`${ctx.config.ownerNumber}@s.whatsapp.net`,{[media.type]:data,caption:'⚡ RAYMON BOT • Requested media'});
+    return {ok:true,message:'✅ Media sent to your private chat.'};
+  }catch{return {ok:false,message:'WhatsApp could not provide or deliver that media. It may have expired or become unavailable.'};}
+}
+
 module.exports=[
-  cmd('vv','Send ordinary quoted photo/video to your DM; owner may specify a recipient','.vv [country-code-number] (reply to ordinary media)',async(ctx,args)=>{
-    let media;try{media=quotedMedia(ctx);}catch{return {ok:false,message:'View-once media cannot be extracted. Ask the sender to resend it as an ordinary photo/video.'};}
-    if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply to an ordinary photo or video with .vv. It will be sent to your DM.'};
-    if(args.length&&!ctx.isOwner)return {ok:false,message:'Only the owner may choose another recipient.'};
-    if(args.length&&!/^[1-9]\d{6,14}$/.test(args[0]))return {ok:false,message:'Use the recipient’s full number, digits only, with country code.'};
-    const target=args.length?`${args[0]}@s.whatsapp.net`:ctx.sender;
-    const data=await getBuffer(media,ctx.config.maxMediaBytes);
-    await ctx.sock.sendMessage(target,{[media.type]:data,caption:'⚡ RAYMON BOT • Requested media'});
-    return {ok:true,message:'✅ Media sent to the requested private chat.'};
-  }),
+  cmd('vv','Send available quoted photo/video, including view-once, to the owner DM','.vv (reply to media)',forwardAvailableMedia,{ownerOnly:true}),
   cmd('sticker','Convert a replied image or short video into a WhatsApp sticker','.sticker (reply to image/video)',async(ctx)=>{
     const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply to an image or video with .sticker. Animated stickers need FFmpeg installed on the host.'};
     const input=await getBuffer(media,ctx.config.maxMediaBytes);const out=await temp(ctx,'webp');
@@ -49,4 +66,4 @@ module.exports=[
   cmd('audioconvert','Convert replied audio to MP3 with FFmpeg','.audioconvert (reply to audio)',async(ctx)=>{const media=quotedMedia(ctx);if(media?.type!=='audio')return {ok:false,message:'Reply to an audio message with .audioconvert.'};const b=await getBuffer(media,ctx.config.maxMediaBytes),src=await temp(ctx,'input'),out=await temp(ctx,'mp3');try{fs.writeFileSync(src,b,{mode:0o600});await ffmpeg(['-y','-i',src,'-vn','-codec:a','libmp3lame','-q:a','4',out]);await ctx.sock.sendMessage(ctx.jid,{audio:{url:out},mimetype:'audio/mpeg',fileName:'converted.mp3'},{quoted:ctx.message});return {ok:true,sent:true};}finally{fs.rmSync(src,{force:true});fs.rmSync(out,{force:true});}})
 ];
 
-module.exports.mediaHelpers={quotedMedia,getBuffer,imageToSticker,stickerToImage};
+module.exports.mediaHelpers={quotedMedia,getBuffer,imageToSticker,stickerToImage,availableQuotedMedia,forwardAvailableMedia};
