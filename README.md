@@ -102,3 +102,7 @@ The menu image is shipped in `assets/menu.jpg`; include the assets directory dur
 ## Owner view-once test command
 
 `.vv` is now owner-only and sends quoted image/video content (including view-once wrappers) to the configured owner's private chat when WhatsApp actually supplies the media key and download location. Reply to media with `.vv`; no recipient argument is accepted. It does not recover expired or inaccessible media, and downloads are held in memory rather than retained on disk. Only use with media the sender permits you to retain. `.disable .vv` and `.enable .vv` persist per account across restarts. Live WhatsApp support varies; an unavailable download is reported as a failure.
+
+### Latest .vv access change
+
+`.vv` is available to other users in public mode and sends only to the requesting user’s DM (including requests made in groups). Arbitrary recipient selection is disabled. `.disable .vv` and `.enable .vv` remain owner-only. Private mode still restricts all commands to the owner.
