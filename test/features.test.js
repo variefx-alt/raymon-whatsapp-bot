@@ -36,3 +36,20 @@ test('failed status delivery is not marked processed',async()=>{
  assert.equal(database.wasStatusProcessed('bad:222@s.whatsapp.net'),false);assert.equal(database.stat('status.failures'),1);
 });
 test('help retains descriptions and permission notes',()=>{assert.match(helpText('kick'),/Group admin/);assert.match(helpText('Media tools'),/\.vv/);});
+test('menu sends the supplied image with the menu as its caption',async()=>{
+ let sent;await commandMap.get('menu').execute({db:db(),config:{},jid:'self',message:{},sock:{sendMessage:async(...args)=>{sent=args;}}});
+ assert.match(sent[1].image.url,/assets\/menu.jpg$/);assert.match(sent[1].caption,/RAYMON BOT/);
+});
+test('group admin check matches the paired account LID without granting non-admins access',async()=>{
+ const bot=Object.create(RaymonBot.prototype);Object.assign(bot,{config:{ownerNumber:'111'},db:db(),authState:{creds:{me:{lid:'444@lid'}}}});
+ const sock={user:{id:'111:2@s.whatsapp.net'},groupMetadata:async()=>({participants:[{id:'444@lid',admin:'admin'},{id:'222@lid',admin:null}]} )};
+ const ctx=bot.getCtx({key:{remoteJid:'group@g.us',fromMe:true,participant:'444@lid'},message:{conversation:'.kick'}},sock);
+ assert.equal(await ctx.isGroupAdmin(ctx.sender,ctx.jid),true);assert.equal(await ctx.isGroupAdmin('222@lid',ctx.jid),false);
+});
+test('pair validates owner context, numbers, duplicates and session cap',async()=>{
+ const {SessionManager}=require('../lib/sessions');const manager=new SessionManager({ownerNumber:'111',pairingNumber:'111'},db(),class{});
+ const ctx={config:{ownerNumber:'111'}};assert.equal((await manager.pair(ctx,'bad')).ok,false);
+ assert.equal((await manager.pair({config:{ownerNumber:'222'}},'12345678901')).ok,false);
+ manager.sessions.set('12345678901',{});assert.equal((await manager.pair(ctx,'12345678901')).ok,false);
+ manager.sessions.set('2',{});manager.sessions.set('3',{});assert.equal((await manager.pair(ctx,'12345678902')).ok,false);
+});
