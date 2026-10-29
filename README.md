@@ -89,7 +89,7 @@ This owner-requested release switches an existing installation to public mode an
 
 The verified owner may send prefix commands from the linked account in self-chat, groups and ordinary DMs. Bot replies are excluded using persisted message IDs. Other users may use public commands. Group AI still requires a name/mention/reply, or `.ai`. Command reactions use ⚡; requests are limited to 12 commands per user per 30 seconds.
 
-`.menu` uses compact category boxes; `.help command` shows descriptions, usage and permissions. `.vv` sends quoted ordinary media to the requesting user's DM. Only the owner may use `.vv country-code-number` to select another recipient. It rejects view-once media, including wrapped media; it cannot retrieve expired media.
+`.menu` uses compact category boxes; `.help command` shows descriptions, usage and permissions. `.vv` is owner-only and sends available quoted photos/videos to the configured owner DM. See the owner view-once test command section below.
 
 `.statusstats` shows received events, view/reaction submissions and failures. The first eligible received status is processed without an artificial wait, followed by 1.5-second spacing and a persistent 30/hour cap. Status recipients are supplied explicitly and processing is recorded only after successful submission. WhatsApp delivery is not guaranteed by the send call: live validation with a contact is required. A zero received count means this linked device has not received a supported status event. No unrelated DM is sent to status owners.
 
@@ -98,3 +98,7 @@ The verified owner may send prefix commands from the linked account in self-chat
 The main owner can use `.pair 234…` in a DM or group. The pairing code is posted in that same chat; everyone there can see it. The number's account holder must enter it in their own WhatsApp Linked devices screen. Up to three additional accounts can run on this process; each has separate credentials, settings and database under `data/accounts/`. These accounts reconnect after restart. The added account's number is its owner. More accounts consume more memory; check host resources. Pairing attempts expire after three minutes.
 
 The menu image is shipped in `assets/menu.jpg`; include the assets directory during updates. Status diagnostics distinguish unconfirmed requests, server acceptance and server rejection. A server acceptance is not proof that a reaction or view was visible to the contact. Read receipt privacy can prevent others seeing status views. Live delivery and group permissions still require validation on WhatsApp.
+
+## Owner view-once test command
+
+`.vv` is now owner-only and sends quoted image/video content (including view-once wrappers) to the configured owner's private chat when WhatsApp actually supplies the media key and download location. Reply to media with `.vv`; no recipient argument is accepted. It does not recover expired or inaccessible media, and downloads are held in memory rather than retained on disk. Only use with media the sender permits you to retain. `.disable .vv` and `.enable .vv` persist per account across restarts. Live WhatsApp support varies; an unavailable download is reported as a failure.
