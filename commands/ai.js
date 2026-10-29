@@ -1,0 +1,32 @@
+const { GoogleGenAI } = require('@google/genai');
+const cmd=(name,description,usage,execute,extra={})=>({name,description,usage,category:'AI',...extra,execute});
+
+class GeminiAssistant {
+  constructor(config,db,client=null){this.config=config;this.db=db;this.client=client||(config.geminiApiKey?new GoogleGenAI({apiKey:config.geminiApiKey}):null);}
+  get available(){return !!this.client;}
+  async respond(ctx,prompt,{allowCommands=true}={}){
+    if(!this.client)return 'Gemini is not configured yet. The owner can add GEMINI_API_KEY in the hosting panel and restart me.';
+    const key=`conversation:${ctx.jid}:${ctx.sender}`;
+    const history=this.db.get(key,[]);
+    const commands=[...ctx.commandMap.values()].filter(c=>!c.hidden).map(c=>`${c.name}: ${c.description} (usage: ${c.usage}; ${c.ownerOnly?'owner only':c.adminOnly?'group admin':'available by mode'})`).join('\n');
+    const system=`You are RAYMON BOT, a friendly WhatsApp bot. Be concise, natural, and accurate. Do not claim an action happened unless a command handler was actually run. Do not invent features. Current mode: ${this.db.get('mode','private')}. Uptime: ${Math.floor(process.uptime())} seconds.\n\nYou may only request a command from this list:\n${commands}\n\nWhen a user asks to execute a supported action, return exactly one JSON object: {"type":"command","name":"existing_command_name","args":["arg",...]}. Use only commands in the list; never ask for owner secrets or produce hidden command names. For informational/chat questions return {"type":"answer","text":"..."}. ${allowCommands?'Commands may be proposed; application permission checks still decide whether they run.':'Do not propose a command; return an answer only.'}`;
+    const contents=[...history.map(x=>({role:x.role,parts:[{text:x.text}]})),{role:'user',parts:[{text:String(prompt).slice(0,4000)}]}];
+    const result=await this.client.models.generateContent({model:this.config.geminiModel,contents,config:{systemInstruction:system,temperature:0.65,responseMimeType:'application/json'}});
+    const raw=typeof result.text==='function'?result.text():result.text;
+    let parsed;try{parsed=JSON.parse(raw);}catch{parsed={type:'answer',text:raw};}
+    const next=[...history,{role:'user',text:String(prompt).slice(0,600)},{role:'model',text:String(parsed.text||raw).slice(0,600)}].slice(-8);this.db.set(key,next);
+    return parsed;
+  }
+}
+
+module.exports=[cmd('ai','Ask Gemini or request a supported bot action','.ai your question',async(ctx,args)=>{
+  if(!ctx.ai?.available)return {ok:false,message:'Gemini is not configured. Add GEMINI_API_KEY in the host variables, then restart.'};
+  const result=await ctx.ai.respond(ctx,args.join(' '),{allowCommands:true});
+  if(result.type==='command'){
+    const outcome=await ctx.executeCommand(result.name,Array.isArray(result.args)?result.args:[],true);
+    return {ok:outcome.ok,message:outcome.message||'Done.',mentions:outcome.mentions};
+  }
+  return {ok:true,message:result.text||'I could not form a reply just now.'};
+})];
+
+module.exports.GeminiAssistant=GeminiAssistant;

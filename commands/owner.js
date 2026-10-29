@@ -1,0 +1,32 @@
+const cmd = (name, description, usage, execute) => ({ name, description, usage, category:'Owner controls', ownerOnly:true, execute });
+const onOff = value => ['on','off'].includes(String(value).toLowerCase());
+
+module.exports = [
+  cmd('owner','Show the private owner dashboard','.owner',async ctx=>({ok:true,message:`🔐 *RAYMON BOT OWNER PANEL*\nMode: *${ctx.db.get('mode','private')}*\nAuto replies: *${ctx.db.get('autoReply',false)?'ON':'OFF'}*\nStatus reactions: *${ctx.db.get('statusReact',false)?'ON':'OFF'}*\nGroups loaded: *${ctx.groupCount}*\nCommands run: *${ctx.db.stat('commands.total')||'—'}*\n\nUse .settings for configuration commands.`})),
+  cmd('settings','Show current persistent settings','.settings',async ctx=>({ok:true,message:`⚙️ *Settings*\nMode: ${ctx.db.get('mode','private')}\nAuto status reactions: ${ctx.db.get('statusReact',false)?'on':'off'}\nEmoji mode: ${ctx.db.get('statusEmojiMode','random')}\nFixed emoji: ${ctx.db.get('statusEmoji','❤️')}\nSelected emojis: ${(ctx.db.get('statusEmojis',ctx.config.statusEmojis)).join(' ')}\nAuto replies: ${ctx.db.get('autoReply',false)?'on':'off'}\nExcluded status contacts: ${(ctx.db.get('statusExclusions',[])).length}`})),
+  cmd('mode','Set private or public access','.mode private|public',async(ctx,args)=>{
+    const mode=String(args[0]||'').toLowerCase(); if(!['private','public'].includes(mode)) return {ok:false,message:'Usage: .mode private or .mode public'};
+    ctx.db.set('mode',mode); return {ok:true,message:`🔒 Mode set to *${mode.toUpperCase()}*.`};
+  }),
+  cmd('statusreact','Toggle automatic reactions to new statuses','.statusreact on|off',async(ctx,args)=>{
+    if(!onOff(args[0])) return {ok:false,message:'Usage: .statusreact on or .statusreact off'};
+    ctx.db.set('statusReact',args[0].toLowerCase()==='on'); return {ok:true,message:`Status reactions are now *${args[0].toUpperCase()}*.`};
+  }),
+  cmd('setemoji','Choose fixed/random reactions or a custom emoji list','.setemoji random | .setemoji fixed ❤️ | .setemoji list ❤️ 🔥',async(ctx,args)=>{
+    const mode=String(args[0]||'').toLowerCase();
+    if(mode==='random'){ctx.db.set('statusEmojiMode','random');return {ok:true,message:'Status reactions will choose randomly from your selected emoji list.'};}
+    if(mode==='fixed' && args[1]){ctx.db.set('statusEmojiMode','fixed');ctx.db.set('statusEmoji',args[1]);return {ok:true,message:`Fixed status reaction set to ${args[1]}.`};}
+    if(mode==='list' && args.length>1){const values=args.slice(1).join(' ').match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu)||[]; if(!values.length)return {ok:false,message:'Add one or more emoji after “list”.'}; ctx.db.set('statusEmojis',[...new Set(values)].slice(0,20));return {ok:true,message:`Selected status emojis: ${[...new Set(values)].slice(0,20).join(' ')}`};}
+    return {ok:false,message:'Usage: .setemoji random, .setemoji fixed ❤️, or .setemoji list ❤️ 🔥'};
+  }),
+  cmd('autoreply','Toggle AI replies to direct messages and bot mentions','.autoreply on|off',async(ctx,args)=>{
+    if(!onOff(args[0]))return {ok:false,message:'Usage: .autoreply on or .autoreply off'};ctx.db.set('autoReply',args[0].toLowerCase()==='on');return {ok:true,message:`AI auto replies are now *${args[0].toUpperCase()}*.`};
+  }),
+  cmd('statusexclude','Exclude a contact from status reactions by replying to their chat or entering a number','.statusexclude add|remove 234…',async(ctx,args)=>{
+    const action=String(args[0]||'').toLowerCase(), number=(args[1]||'').replace(/\D/g,''); if(!['add','remove'].includes(action)||!number)return {ok:false,message:'Usage: .statusexclude add|remove 234…'};
+    const list=ctx.db.get('statusExclusions',[]), next=action==='add'?[...new Set([...list,number])]:list.filter(n=>n!==number);ctx.db.set('statusExclusions',next);return {ok:true,message:`Contact ${number} ${action==='add'?'excluded from':'removed from exclusions'}.`};
+  }),
+  cmd('botstats','Show usage statistics','.botstats',async ctx=>({ok:true,message:`📊 *Bot statistics*\nUptime: ${formatDuration(process.uptime())}\nCommands: ${ctx.commandCount}\nGroups: ${ctx.groupCount}\nMessages handled: ${ctx.db.stat('messages.received')}\nStatus reactions: ${ctx.db.stat('status.reactions')}`})),
+  cmd('restart','Request a clean process restart when supported by the host','.restart',async ctx=>{await ctx.reply('♻️ Restart requested. The host should bring me back up automatically.');setTimeout(()=>process.exit(0),600);return {ok:true,sent:true};})
+];
+function formatDuration(seconds){const s=Math.floor(seconds),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return[d&&`${d}d`,h&&`${h}h`,m&&`${m}m`,`${s%60}s`].filter(Boolean).join(' ')}
