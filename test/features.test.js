@@ -1,0 +1,38 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {RaymonBot,acceptSelfCommand}=require('../lib/bot');
+const {commandMap,executeCommand,helpText}=require('../lib/commands');
+const {quotedMedia}=require('../commands/media').mediaHelpers;
+function db(){const map=new Map();return {get:(k,d)=>map.has(k)?map.get(k):d,set:(k,v)=>map.set(k,v),increment:k=>map.set(k,(map.get(k)||0)+1),wasStatusProcessed:k=>map.has('done:'+k),markStatusProcessed:k=>map.set('done:'+k,true),stat:k=>map.get(k)||0};}
+test('public commands react with lightning; owner controls stay protected',async()=>{
+ const database=db();database.set('mode','public');const sent=[];
+ const ctx={db:database,config:{ownerNumber:'111'},senderNumber:'222',sender:'222@s.whatsapp.net',jid:'group@g.us',isGroup:true,message:{key:{id:'cmd'}},sock:{sendMessage:async(...a)=>sent.push(a)},logger:{error(){}}};
+ assert.equal((await executeCommand(ctx,'ping')).ok,true);assert.equal(sent[0][1].react.text,'⚡');
+ assert.equal((await executeCommand(ctx,'mode',['private'])).ok,false);assert.equal(database.get('mode'),'public');
+});
+test('owner prefix commands work in groups and other DMs but not statuses',()=>{
+ const sock={user:{id:'111@s.whatsapp.net'}};const config={ownerNumber:'111',prefix:'.'};
+ for(const remoteJid of ['123@g.us','222@s.whatsapp.net'])assert.equal(acceptSelfCommand({key:{id:'test',fromMe:true,remoteJid},message:{conversation:'.ping'}},sock,config),true);
+ assert.equal(acceptSelfCommand({key:{id:'test',remoteJid:'status@broadcast'},message:{conversation:'.ping'}},sock,config),false);
+});
+test('view-once wrappers and flagged media are rejected',async()=>{
+ for(const message of [{viewOnceMessage:{message:{imageMessage:{}}}},{ephemeralMessage:{message:{viewOnceMessageV2:{message:{videoMessage:{}}}}}},{imageMessage:{viewOnce:true}}]){
+ assert.throws(()=>quotedMedia({quoted:{message}}),/View-once/);
+ const result=await commandMap.get('vv').execute({quoted:{message}},[]);assert.equal(result.ok,false);
+ }
+});
+test('status includes recipient, records success afterward and prevents duplicates',async()=>{
+ const database=db();database.set('statusReact',true);database.set('statusView',true);const sent=[];
+ const sock={readMessages:async()=>sent.push('read'),sendMessage:async(j,c,o)=>{assert.equal(database.wasStatusProcessed('one:222@s.whatsapp.net'),false);sent.push(o);}};
+ const bot=Object.create(RaymonBot.prototype);Object.assign(bot,{db:database,config:{statusEmojis:['❤️']},sock,connected:true});
+ const msg={key:{remoteJid:'status@broadcast',id:'one',participant:'222@s.whatsapp.net'},message:{videoMessage:{}}};
+ await bot.handleStatus(msg,sock);await bot.handleStatus(msg,sock);
+ assert.equal(sent.length,2);assert.deepEqual(sent[1].statusJidList,['222@s.whatsapp.net']);assert.equal(database.stat('status.reactions'),1);
+});
+test('failed status delivery is not marked processed',async()=>{
+ const database=db();database.set('statusReact',true);
+ const sock={sendMessage:async()=>{throw Error('failure');}};const bot=Object.create(RaymonBot.prototype);Object.assign(bot,{db:database,config:{statusEmojis:['❤️']},sock,connected:true});
+ await bot.handleStatus({key:{id:'bad',participant:'222@s.whatsapp.net'},message:{imageMessage:{}}},sock);
+ assert.equal(database.wasStatusProcessed('bad:222@s.whatsapp.net'),false);assert.equal(database.stat('status.failures'),1);
+});
+test('help retains descriptions and permission notes',()=>{assert.match(helpText('kick'),/Group admin/);assert.match(helpText('Media tools'),/\.vv/);});
