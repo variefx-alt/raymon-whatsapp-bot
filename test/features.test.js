@@ -65,3 +65,10 @@ test('vv sends available media to each requester DM and honors owner disable',as
  assert.equal((await forwardAvailableMedia(ctx,['222'],download)).ok,false);
  const unavailable={...ctx,quoted:{message:{imageMessage:{viewOnce:true}}}};assert.equal((await forwardAvailableMedia(unavailable,[],download)).ok,false);
 });
+
+test('vv dispatcher metadata never replaces the download function',async()=>{
+ const database=db();database.set('mode','public');
+ const ctx={db:database,config:{ownerNumber:'111',maxMediaBytes:1000},senderNumber:'111',sender:'111@s.whatsapp.net',jid:'111@s.whatsapp.net',isGroup:false,logger:{error(){},warn(){}},quoted:{message:{imageMessage:{mediaKey:Buffer.alloc(32),url:'https://example.com/unavailable'}}},sock:{sendMessage:async()=>{}}};
+ const result=await executeCommand(ctx,'vv',[]);
+ assert.equal(result.ok,false);assert.match(result.message,/MEDIA_LOCATION_MISSING/);assert.doesNotMatch(result.message,/MEDIA_TYPE_ERROR/);
+});
