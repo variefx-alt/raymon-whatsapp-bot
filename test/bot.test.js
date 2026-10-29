@@ -1,0 +1,54 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {Database}=require('../lib/database');
+const {commandMap,executeCommand}=require('../lib/commands');
+const {GeminiAssistant}=require('../commands/ai');
+const {imageToSticker,stickerToImage}=require('../commands/media').mediaHelpers;
+const sharp=require('sharp');
+
+async function dbFixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raymon-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return new Database(path.join(dir,'test.sqlite')).init();}
+function context(db,{number='2348000000000',mode='private'}={}){db.set('mode',mode);return {config:{ownerNumber:'2348000000000',statusEmojis:['❤️']},db,senderNumber:number,sender:`${number}@s.whatsapp.net`,jid:`${number}@s.whatsapp.net`,isGroup:false,groupOnly:false,groupCount:0,commandCount:0,connected:true,ai:{available:false},logger:{error(){}},reply:async()=>{},isGroupAdmin:async()=>false,sock:{}};}
+
+test('command registry has unique names and required metadata',()=>{
+  assert.ok(commandMap.size>=35);
+  for(const [name,c] of commandMap){assert.equal(c.name,name);assert.ok(c.description);assert.ok(c.usage);assert.equal(typeof c.execute,'function');}
+});
+
+test('owner-only settings reject non-owner and private mode rejects everyone else',async t=>{
+  const db=await dbFixture(t);let ctx=context(db,{number:'2348111111111'});
+  let result=await executeCommand(ctx,'mode',['public']);assert.equal(result.ok,false);assert.equal(db.get('mode'),'private');
+  db.set('mode','public');result=await executeCommand(ctx,'owner',[]);assert.equal(result.ok,false);
+  result=await executeCommand(ctx,'ping',[]);assert.equal(result.ok,true);
+  db.set('mode','private');result=await executeCommand(ctx,'ping',[]);assert.equal(result.ok,false);
+});
+
+test('owner can change and persist mode across a database reopen',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raymon-db-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'state.sqlite');
+  let db=await new Database(file).init();const ctx=context(db);const result=await executeCommand(ctx,'mode',['public']);assert.equal(result.ok,true);db.close();
+  db=await new Database(file).init();assert.equal(db.get('mode'),'public');assert.equal(db.get('statusReact'),false);db.close();
+});
+
+test('menu and categorized help execute without import-cycle failures',async t=>{
+  const db=await dbFixture(t);const ctx=context(db);const menu=await executeCommand(ctx,'menu',[]);assert.equal(menu.ok,true);assert.match(menu.message,/RAYMON BOT — COMMAND MENU/);assert.match(menu.message,/Owner controls/);
+  const help=await executeCommand(ctx,'help',['AI']);assert.equal(help.ok,true);assert.match(help.message,/\.ai your question/);
+});
+
+test('command failures return a safe response instead of throwing to chat',async t=>{
+  const db=await dbFixture(t);db.set('mode','public');const ctx=context(db);ctx.sock={groupFetchAllParticipating:async()=>{throw new Error('sensitive internal detail');}};
+  const result=await executeCommand(ctx,'groups',[]);assert.equal(result.ok,false);assert.match(result.message,/problem/);assert.doesNotMatch(result.message,/sensitive/);
+});
+
+test('Gemini command intent is returned from a mock and limited to the command registry',async t=>{
+  const db=await dbFixture(t);let received;const client={models:{generateContent:async request=>{received=request;return {text:JSON.stringify({type:'command',name:'statusreact',args:['on']})};}}};
+  const ai=new GeminiAssistant({geminiApiKey:'mock-key',geminiModel:'mock-model'},db,client);const ctx=context(db);ctx.commandMap=commandMap;
+  const out=await ai.respond(ctx,'Raymon, turn on status reactions');assert.equal(out.type,'command');assert.equal(out.name,'statusreact');assert.match(JSON.stringify(received),/RAYMON BOT/);
+});
+
+test('image sticker conversion creates WebP and converts it back to PNG',async()=>{
+  const input=await sharp({create:{width:40,height:30,channels:3,background:'#2846aa'}}).png().toBuffer();
+  const webp=await imageToSticker(input);assert.equal((await sharp(webp).metadata()).format,'webp');
+  const png=await stickerToImage(webp);assert.equal((await sharp(png).metadata()).format,'png');
+});
