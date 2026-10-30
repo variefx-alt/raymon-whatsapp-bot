@@ -24,6 +24,7 @@ const timers=new Map();
 function save(ctx,quiz){ctx.db.set(`quiz:${ctx.jid}`,quiz)}
 function startQuestion(ctx,quiz,duration){quiz.answers={};quiz.endsAt=Date.now()+duration*1000;save(ctx,quiz);ctx.reply(renderQuestion(quiz));const timer=setTimeout(async()=>{const current=ctx.db.get(`quiz:${ctx.jid}`);if(!current)return;const correct=current.questions[current.index].a;await ctx.reply(`⏰ Time! The answer was *${correct}*.`);current.index++;if(current.index>=current.questions.length){ctx.db.set(`quiz:${ctx.jid}`,null);timers.delete(ctx.jid);await ctx.reply(scoreboard(current));}else startQuestion(ctx,current,duration);},duration*1000);timers.set(ctx.jid,timer);}
 module.exports=[
+  ...require('./hack'),
   cmd('quiz','Start a group quiz with several participants','.quiz [number] [seconds]',async(ctx,args)=>{
     if(ctx.db.get(`quiz:${ctx.jid}`))return {ok:false,message:'A quiz is already running here. Use .quiz stop first.'};
     const count=Math.min(10,Math.max(1,Number(args[0])||5)), duration=Math.min(180,Math.max(20,Number(args[1])||30));
