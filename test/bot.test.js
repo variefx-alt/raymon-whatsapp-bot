@@ -20,7 +20,8 @@ test('command registry has unique names and required metadata',()=>{
 test('owner-only settings reject non-owner and private mode rejects everyone else',async t=>{
   const db=await dbFixture(t);let ctx=context(db,{number:'2348111111111'});
   let result=await executeCommand(ctx,'mode',['public']);assert.equal(result.ok,false);assert.equal(db.get('mode'),'private');
-  db.set('mode','public');result=await executeCommand(ctx,'owner',[]);assert.equal(result.ok,false);
+  db.set('mode','public');result=await executeCommand(ctx,'dashboard',[]);assert.equal(result.ok,false);
+  result=await executeCommand(ctx,'owner',[]);assert.equal(result.message,'owned by HITMAN AKA Raymon requested by NAMELESS');
   result=await executeCommand(ctx,'ping',[]);assert.equal(result.ok,true);
   db.set('mode','private');result=await executeCommand(ctx,'ping',[]);assert.equal(result.ok,false);
 });
@@ -51,4 +52,11 @@ test('image sticker conversion creates WebP and converts it back to PNG',async()
   const input=await sharp({create:{width:40,height:30,channels:3,background:'#2846aa'}}).png().toBuffer();
   const webp=await imageToSticker(input);assert.equal((await sharp(webp).metadata()).format,'webp');
   const png=await stickerToImage(webp);assert.equal((await sharp(png).metadata()).format,'png');
+});
+
+test('owner identity is consistent for the command and AI without needing a provider request',async t=>{
+ const db=await dbFixture(t);const ctx=context(db);const ai=new GeminiAssistant({},db);ctx.ai=ai;
+ const result=await executeCommand(ctx,'owner');assert.equal(result.message,'owned by HITMAN AKA Raymon requested by NAMELESS');
+ assert.equal((await executeCommand(ctx,'ai',['who','is','your','owner?'])).message,'owned by Hitman aka Raymond');
+ assert.equal((await ai.respond(ctx,'Who owns you?')).text,'owned by Hitman aka Raymond');
 });
