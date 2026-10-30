@@ -72,7 +72,7 @@ const LINES=Object.freeze([
   "Operation completed successfully.",
   "ACCESS CONFIRMED. SEQUENCE COMPLETE."
 ]);
-const INTERVAL_MS=2500;
+const INTERVAL_MS=250;
 const COOLDOWN_MS=300000;
 
 class HackSequence {
