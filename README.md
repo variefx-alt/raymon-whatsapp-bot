@@ -122,3 +122,26 @@ On first start, each existing authentication directory is copied to a private si
 ### Pairing reliability repair
 
 See [PAIRING_FIX.md](PAIRING_FIX.md) for the `.pair` repair, preserved authentication layout, 401/515 handling, source-only deployment steps and live test checklist. Keep `AUTH_DIR=./data/auth-fresh` and existing persistent data when updating. No new environment variables or dependency upgrades are needed.
+
+### Personal away replies
+
+Each linked account now has separate, persistent away settings in its own SQLite database. Automatic activation is enabled by default: after 15 minutes without a fresh manual message sent from that account, away replies turn on. This estimates inactivity; it does not detect whether the phone is powered off or has mobile data enabled.
+
+- `.away`: activate immediately (also enables away replies).
+- `.back`: stop replies and restart the 15-minute inactivity countdown. Ordinary messages sent while already away do **not** turn away mode off.
+- `.config offlinemsg`: show the saved reply and settings.
+- `.config offlinemsg Your message here`: save a custom reply, up to 1000 characters.
+- `.config offlinemsg reset`: restore the default reply.
+- `.offlinereply on` / `.offlinereply off`: enable or disable the feature. Enabling starts a fresh inactivity countdown.
+- `.offlinereply auto on` / `.offlinereply auto off`: control automatic activation; turning automatic activation off does not clear an existing away state—use `.back` for that.
+- `.offlinereply test`: preview the reply without activating away mode.
+
+The default message is: “I’m currently unavailable. This is an automatic reply from my bot. I’ll respond when I’m back.”
+
+Only the account’s verified owner can change these settings, through the normal command dispatcher and its permissions. Gemini can request these registered commands through the same checks. The saved message, enabled toggle, automatic toggle, away state and last manual activity persist after restart. An inactive account can become away while the process is stopped; only fresh messages received after startup receive replies.
+
+While away, **each new personal DM** receives the saved reply, with no per-contact cooldown. This includes supported photos, videos, documents, stickers and voice messages. Away replies take priority over ordinary AI conversation replies. This owner-controlled DM feature also operates in private command mode; other users still cannot run restricted commands.
+
+Group messages, statuses, self-chat, prefix commands, protocol events, bot-generated outgoing messages, historical/offline messages and duplicate message IDs are excluded. Manual messages you send in either DMs or groups count as activity. Replies from other accounts managed by this process are excluded to prevent feedback loops. Arbitrary external automation cannot always be identified as a bot from a normal WhatsApp message.
+
+No new variables or dependencies are required. Update the source files and restart once, preserving `data/`, all auth directories and `.env`. Test live with a second account: use `.away`, send two DMs to the linked account and confirm two replies; use `.back` and confirm replies stop; then leave the account without a manual message for 15 minutes and test again. Automated tests verify timing, per-message delivery, settings permissions, exclusions, SQLite persistence, account isolation and AI precedence with mocked WhatsApp transport; live delivery remains to be checked on the host.
