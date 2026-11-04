@@ -118,3 +118,7 @@ On first start, each existing authentication directory is copied to a private si
 `.hack` sends the 70 scripted terminal lines one by one in the current chat, with a 250 ms pause between sends (roughly 18 seconds plus WhatsApp send time). It performs no network scanning, credential access, or account actions. The sequence text contains no branding or emojis; the normal command reaction is still ⚡.
 
 `.hack stop` cancels the sequence. The starter, verified owner, or group admin may stop it. Starting it in a group requires group admin permission. Private/public mode rules still apply. There is one run per chat, at most two concurrent runs per bot account, and a persistent five-minute chat/user cooldown. Delivery errors, shutdown, or loss of the current connection stop the sequence; it never resumes after restart. Gemini can request it through the same permission-checked command registry.
+
+### Pairing reliability repair
+
+See [PAIRING_FIX.md](PAIRING_FIX.md) for the `.pair` repair, preserved authentication layout, 401/515 handling, source-only deployment steps and live test checklist. Keep `AUTH_DIR=./data/auth-fresh` and existing persistent data when updating. No new environment variables or dependency upgrades are needed.
