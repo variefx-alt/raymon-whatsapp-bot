@@ -9,7 +9,7 @@ async function fixture(t,options={}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'raymon-updates-')),file=path.join(root,'main.sqlite');
  const db=await new Database(file).init(),sent=[],warnings=[];let clock=100000;
  const main={config:{ownerNumber:'11111111111',authDir:path.join(root,'auth'),prefix:'.'},db,connected:true,log:{warn:(...args)=>warnings.push(args),info(){},error(){}}};
- main.sock={user:{id:'11111111111:2@s.whatsapp.net',lid:'99999999999@lid'},sendMessage:async(jid,body,opts)=>{sent.push({jid,...body,opts});return {key:{remoteJid:jid,id:opts.messageId}};}};
+ main.sock={user:{id:'11111111111:2@s.whatsapp.net',lid:'99999999999@lid'},sendMessage:async(jid,body,opts={})=>{sent.push({jid,...body,opts});return {key:{remoteJid:jid,id:opts.messageId}};}};
  const sessions={primary:main,sessions:new Map(),handlesSender:()=>false},service=new UpdateAlerts(sessions,db,{automatic:false,now:()=>clock,...options});sessions.updates=service;main.sessions=sessions;
  const extra=[];t.after(async()=>{await service.stop();for(const database of extra)database.close();db.close();fs.rmSync(root,{recursive:true,force:true});});
  const ctx=(number='22222222222',overrides={})=>({config:main.config,db,sock:main.sock,updates:service,sessions,sender:`${number}@s.whatsapp.net`,senderNumber:number,jid:`${number}@s.whatsapp.net`,isGroup:false,logger:{error(){},warn(){}},...overrides});
@@ -22,7 +22,7 @@ test('this release announces automatic alerts, default-on behavior, commands and
 });
 test('known owners are registered automatically and receive one private notice per release',async t=>{
  const f=await fixture(t);f.service.connected(f.main);assert.equal(f.service.store.users()[0].enabled,true);
- await f.service.run();assert.equal(f.sent.length,1);assert.equal(f.sent[0].jid,'11111111111@s.whatsapp.net');assert.match(f.sent[0].text,/Automatic update alerts/);
+ await f.service.run();assert.equal(f.sent.length,1);assert.equal(f.sent[0].jid,'11111111111@s.whatsapp.net');assert.match(f.sent[0].caption,/Fresh menus/);
  f.service.connected(f.main);await f.service.run();await f.service.run();assert.equal(f.sent.length,1);
  assert.equal(f.service.store.notice(current.id,'11111111111@s.whatsapp.net').state,'sent');
 });
@@ -39,8 +39,8 @@ test('each user changes only their own preference and opting out cancels queued 
  assert.equal((await executeCommand(f.ctx(),'ping')).ok,false);
  assert.equal((await executeCommand(f.ctx(),'updatealerts',['off','33333333333'])).ok,false);
  f.service.register(f.ctx('33333333333'));await f.service.run();assert.equal(f.sent.length,1);assert.equal(f.sent[0].jid,'33333333333@s.whatsapp.net');
- const latest=await executeCommand(f.ctx(),'updates');assert.equal(latest.ok,true);assert.equal(latest.message,renderRelease());
- await executeCommand(f.ctx(),'updatealerts',['on']);await f.service.run();assert.equal(f.sent.length,2);assert.equal(f.sent[1].jid,'22222222222@s.whatsapp.net');
+ const latest=await executeCommand(f.ctx(),'updates');assert.equal(latest.ok,true);assert.equal(latest.sent,true);assert.equal(f.sent[1].caption,renderRelease());
+ await executeCommand(f.ctx(),'updatealerts',['on']);await f.service.run();assert.equal(f.sent.length,3);assert.equal(f.sent[2].jid,'22222222222@s.whatsapp.net');
  assert.match(helpText('updatealerts'),/including private mode/);
 });
 test('release history and opt-out survive database reopen; a new release respects old choices',async t=>{
@@ -49,7 +49,7 @@ test('release history and opt-out survive database reopen; a new release respect
  const next=new UpdateAlerts(f.sessions,db,{automatic:false});t.after(()=>next.stop());
  await next.run();assert.equal(f.sent.length,1);assert.equal(next.store.users().find(u=>u.jid==='22222222222@s.whatsapp.net').enabled,false);
  const release={...current,id:'test-release-two'},newer=new UpdateAlerts(f.sessions,db,{automatic:false,release});t.after(()=>newer.stop());
- await newer.run();assert.equal(f.sent.length,2);assert.equal(f.sent[1].jid,'33333333333@s.whatsapp.net');assert.match(f.sent[1].text,/test-release-two/);
+ await newer.run();assert.equal(f.sent.length,2);assert.equal(f.sent[1].jid,'33333333333@s.whatsapp.net');assert.match(f.sent[1].caption,/test-release-two/);
 });
 test('verified aliases merge preferences and historical sends without duplicate multi-account notices',async t=>{
  const f=await fixture(t),store=f.service.store,account=accountId(f.main);
@@ -67,7 +67,7 @@ test('recipient aliases can be verified through the active socket before notifyi
 });
 test('a shared coordinator deduplicates users across accounts and routes each notice privately',async t=>{
  const f=await fixture(t),childDb=await new Database(path.join(f.root,'child.sqlite')).init();f.extra.push(childDb);
- const child={config:{ownerNumber:'33333333333',authDir:path.join(f.root,'child-auth')},db:childDb,connected:true,sock:{user:{id:'33333333333:2@s.whatsapp.net'},sendMessage:async(jid,body,opts)=>{f.sent.push({jid,...body,opts,child:true});}}};f.sessions.sessions.set('33333333333',{bot:child});
+ const child={config:{ownerNumber:'33333333333',authDir:path.join(f.root,'child-auth')},db:childDb,connected:true,sock:{user:{id:'33333333333:2@s.whatsapp.net'},sendMessage:async(jid,body,opts={})=>{f.sent.push({jid,...body,opts,child:true});}}};f.sessions.sessions.set('33333333333',{bot:child});
  f.service.register(f.ctx());f.service.register(f.ctx('22222222222',{config:child.config,sock:child.sock}));
  await f.service.run();assert.equal(f.sent.length,1);assert.equal(f.sent[0].child,true);
  f.service.connected(child);await f.service.run();assert.equal(f.sent.length,2);assert.equal(f.sent[1].jid,'33333333333@s.whatsapp.net');

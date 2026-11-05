@@ -40,8 +40,8 @@ test('failed status delivery is not marked processed',async()=>{
 });
 test('help retains descriptions and permission notes',()=>{assert.match(helpText('kick'),/Group admin/);assert.match(helpText('Media tools'),/\.vv/);});
 test('menu sends the supplied image with the menu as its caption',async()=>{
- let sent;await commandMap.get('menu').execute({db:db(),config:{},jid:'self',message:{},sock:{sendMessage:async(...args)=>{sent=args;}}});
- assert.match(sent[1].image.url,/assets\/menu.jpg$/);assert.match(sent[1].caption,/RAYMON BOT/);
+ let sent;await commandMap.get('menu').execute({db:db(),config:{},jid:'self',message:{},sock:{sendMessage:async(...args)=>{if(!sent)sent=args;}}});
+ assert.match(sent[1].image.url,/assets\/menu-still.jpg$/);assert.match(sent[1].caption,/RAYMON BOT/);
 });
 test('group admin check matches the paired account LID without granting non-admins access',async()=>{
  const bot=Object.create(RaymonBot.prototype);Object.assign(bot,{config:{ownerNumber:'111'},db:db(),authState:{creds:{me:{lid:'444@lid'}}}});

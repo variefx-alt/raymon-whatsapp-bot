@@ -36,14 +36,14 @@ test('Gemini translation is isolated from command execution and returns validate
 test('translation checks mode/provider and splits long results without discarding text',async()=>{
  const a=ctx();assert.equal((await executeCommand(a,'translate',['French','hello'])).ok,false);
  a.ai={available:true,translate:async()=>({supported:true,sourceLanguage:'English',targetLanguage:'French',translation:'a'.repeat(9000)})};
- const out=await executeCommand(a,'translate',['French','hello']);assert.equal(out.sent,true);assert.equal(a.sent.filter(m=>m.text).map(m=>m.text).join('').match(/a/g).length,9000);
+ const out=await executeCommand(a,'translate',['French','hello']);assert.equal(out.sent,true);assert.equal(a.sent.filter(m=>m.text||m.caption).map(m=>m.text).join('').match(/a/g).length,9000);
  a.db.set('mode','private');assert.equal((await executeCommand({...a,senderNumber:'22222222222'},'translate',['French','hello'])).ok,false);
 });
 test('dashboard is private to this account, includes actual scores/settings and never prints secrets',async()=>{
  const a=ctx();a.isGroup=true;a.jid='group@g.us';a.db.scoreFor=id=>id==='11111111111@s.whatsapp.net'?{points:7,wins:2}:null;a.db.commandStats=()=>[{name:'ping',count:4}];a.db.set('away.settings',{enabled:true,active:true,automatic:true,message:'At school.',lastActivity:Date.now()});a.getGroupCount=async()=>3;a.games={summary:()=> 'quiz: lobby',count:()=>1};
  const out=await executeCommand(a,'dashboard');assert.equal(out.sent,true);
- const messages=a.sent.filter(m=>m.text);assert.ok(messages.length);assert.ok(messages.every(m=>m.jid==='11111111111@s.whatsapp.net'));
- const text=messages.map(m=>m.text).join('');assert.match(text,/Account One/);assert.match(text,/Your game points: 7 • Wins: 2/);assert.match(text,/Connected groups: 3/);assert.match(text,/At school/);assert.match(text,/ping \(4\)/);assert.doesNotMatch(text,/SECRET-GEMINI|SECRET-TMDB/);
+ const messages=a.sent.filter(m=>m.text||m.caption);assert.ok(messages.length);assert.ok(messages.every(m=>m.jid==='11111111111@s.whatsapp.net'));
+ const text=messages.map(m=>m.caption||m.text).join('');assert.match(text,/Account One/);assert.match(text,/Your game points: 7 • Wins: 2/);assert.match(text,/Connected groups: 3/);assert.match(text,/At school/);assert.match(text,/ping \(4\)/);assert.doesNotMatch(text,/SECRET-GEMINI|SECRET-TMDB/);
  assert.equal((await executeCommand({...a,senderNumber:'22222222222'},'dashboard')).ok,false);
 });
 test('reaction preferences and game score lookup persist after SQLite reopen',async t=>{
