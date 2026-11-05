@@ -1,14 +1,14 @@
 {
-  "id": "2026-11-05-announcements-artwork-v1",
-  "title": "Fresh menus and announcement artwork",
-  "summary": "Menus and account dashboards now alternate between the new anime picture and animation. Updates use the dedicated RAYMON BOT artwork.",
+  "id": "2026-11-05-single-message-menus-v1",
+  "title": "Fresh menus — single-message fix",
+  "summary": "Menus and list responses now arrive with their complete text and picture or animation together in one message, without cut-off commands or separate continuation messages.",
   "sections": [
     {
       "heading": "How it works",
       "lines": [
         "Use .menu, .dashboard or list commands to see the alternating artwork. Your account keeps its place after restarts.",
         "Automatic update alerts remain ON by default, with one notice per release in personal DMs.",
-        "This notice introduces the artwork feature itself."
+        "This notice explains the single-message menu feature itself."
       ]
     },
     {
