@@ -1,6 +1,6 @@
 # Automatic private release announcements
 
-Update alerts are **ON by default** for registered RAYMON BOT users. This release announces the update-alert feature itself after the updated bot connects. No environment toggle is needed to enable it.
+Update alerts are **ON by default** for registered RAYMON BOT users. The current release announces the new menu and announcement artwork after the updated bot connects. No environment toggle is needed to enable it.
 
 ## User commands
 
@@ -31,17 +31,19 @@ Shutdown cancels the worker timer and drains any active bounded send before acco
 
 ## Preparing future releases
 
-Release content ships with the source in `releases/current.json`; `lib/releases.js` validates and formats it into one WhatsApp message of at most 4000 characters. The included notice explains the new feature, default-on behavior, commands, permissions and limits.
+Release content ships with the source in `releases/current.json`; `lib/releases.js` validates and formats it into an announcement of at most 4000 characters. The included notice explains the new feature, default-on behavior, commands, permissions and limits. Every notice starts with `assets/announcements.jpg` and a caption of at most 900 characters. Longer text continues in separately tracked messages; a confirmed first part is not repeated after a restart.
 
 For each future announced update, the maintainer must change the release ID and write accurate notes in that file. Include new features, usage examples, permissions and restrictions. The bot automatically delivers those supplied notes after deployment; it does not invent release descriptions by interpreting arbitrary code changes or asking an AI to guess what changed. Reusing an existing ID does not reannounce edited text. Merely committing code or restarting without a new release ID does not create a new notification.
 
 ## Deployment on Bot-Hosting.net
 
 1. Stop the hosting process.
-2. Pull the latest `main` from the existing repository, or upload the updated source ZIP. Include `releases/current.json`, the new `lib/releases.js`, `lib/updates.js`, `commands/updates.js`, and the updated `index.js`, `lib/bot.js`, `lib/commands.js` and `lib/database.js`.
+2. Pull the latest `main` from the existing repository, or upload the updated source ZIP. Include the complete `assets/` directory, `lib/presentation.js`, `commands/announcements.js`, `releases/current.json`, the new `lib/releases.js`, `lib/updates.js`, `commands/updates.js`, and the updated `index.js`, `lib/bot.js`, `lib/commands.js` and `lib/database.js`.
 3. Preserve `.env`, `data/`, all account databases, authentication directories and backups. Keep `AUTH_DIR=./data/auth-fresh` and `STARTUP_FILE=index.js` unchanged. The additional SQLite tables initialize automatically; existing data is retained.
 4. Start the bot. Once the linked accounts connect, known subscribed users become eligible for the current announcement automatically. No pairing code, API key or additional service is needed for this feature.
 5. Check the owner's private WhatsApp chat, then test `.updatealerts`, `.updatealerts off`, `.updates`, and `.updatealerts on` with a consenting second account.
 6. Restart without changing the release ID and confirm no repeat automatic notice. Confirm another paired account stays connected and settings remain saved.
 
 Automated tests verify scheduling from the real connection handler with a mocked transport, message spacing, default-on registration, group-to-DM routing, authenticated preference control, private-mode opt-out, SQLite persistence, alias merging, multiple accounts, reconnects, retries, crash ambiguity, timeout handling and shutdown. Actual WhatsApp announcement delivery and recipient decryption still require live testing on the host.
+
+Manual main-owner announcements are separate from automatic update subscriptions and reach registered users regardless of that preference. Menu/dashboard artwork is never used for release announcements.

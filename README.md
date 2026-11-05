@@ -185,3 +185,12 @@ Valid game replies are treated as game actions before away/AI conversation repli
 The included bank currently contains 45 quiz/trivia questions, 19 riddles, and 40 scramble words. Questions are shuffled and cycle when a session has more turns than bank entries. Settings, scores and previous commands are preserved; no dependency upgrade, new API key type or database migration is required.
 
 Automated tests cover emoji validation/account isolation, mocked Gemini translation, private dashboards and secret exclusion, SQLite persistence, lobby controls, PN/LID identity matching, exact reply routing, own-account replies, silent wrong/stale answers, concurrent duplicate submissions, timers, final scores/wins, guessing hints and account isolation. Test real WhatsApp message mentions, reply IDs, current group admin permissions and a live Gemini translation after deployment; unit tests do not prove live delivery.
+
+
+### Announcement artwork and alternating menu media
+
+Updates use the dedicated name-only RAYMON BOT image. Menus, help, account dashboards and list commands alternate between the supplied anime still and animation. The next selection persists per account, including across restarts. Group dashboard requests remain private to that account's verified owner. Long responses continue as text without dropping entries; animation is bundled as an MP4 with GIF playback and its own thumbnail, so menu animation does not need FFmpeg installed on the host.
+
+Deploy the entire `assets/` directory together with the updated commands and libraries. Stop the host, pull `main`, then start. Keep `.env`, `data/`, `AUTH_DIR` and all paired accounts unchanged. SQLite adds the announcement queue and multipart progress column without resetting settings or authentication. The current release is announced once to subscribed registered users; it does not list hidden controls.
+
+Automatic update subscriptions remain user-controlled. Main-owner operational announcements are independent of automatic subscriptions. Maintainer instructions are in `ANNOUNCEMENTS_OWNER.md` and delivery details in `UPDATE_ALERTS.md`.
