@@ -1,0 +1,33 @@
+{
+  "id": "2026-11-05-update-alerts-v1",
+  "title": "Automatic update alerts are here",
+  "summary": "RAYMON BOT now sends a private announcement when a new release goes live. Update alerts are ON by default for registered bot users.",
+  "sections": [
+    {
+      "heading": "How it works",
+      "lines": [
+        "After the updated bot connects, registered users receive a brief guide to new features, commands, permissions and limits.",
+        "You receive one notice per release. Ordinary restarts and reconnects do not create a new announcement.",
+        "This message is the announcement for the update-alert feature itself."
+      ]
+    },
+    {
+      "heading": "Your controls",
+      "lines": [
+        ".updatealerts off — stop automatic update notices.",
+        ".updatealerts on — turn them back on.",
+        ".updatealerts — check your saved preference.",
+        ".updates — read the latest release announcement whenever you want."
+      ]
+    },
+    {
+      "heading": "Permissions and privacy",
+      "lines": [
+        "Every user controls only their own update-alert preference. Your choice stays saved after restarts.",
+        "Automatic notices go to personal DMs, including when you registered by using a command in a group.",
+        "The bot does not message every contact or group member. Notices are sent gradually while the relevant account is connected."
+      ]
+    }
+  ],
+  "footer": "Thank you for using RAYMON BOT. Stay tuned for more updates! ⚡"
+}
