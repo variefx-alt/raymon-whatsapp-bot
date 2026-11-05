@@ -39,6 +39,6 @@ module.exports = [
     const list=ctx.db.get('statusExclusions',[]), next=action==='add'?[...new Set([...list,number])]:list.filter(n=>n!==number);ctx.db.set('statusExclusions',next);return {ok:true,message:`Contact ${number} ${action==='add'?'excluded from':'removed from exclusions'}.`};
   }),
   cmd('botstats','Show usage statistics','.botstats',async ctx=>({ok:true,message:`📊 *Bot statistics*\nUptime: ${formatDuration(process.uptime())}\nCommands: ${ctx.commandCount}\nGroups: ${ctx.groupCount}\nMessages handled: ${ctx.db.stat('messages.received')}\nStatus reactions: ${ctx.db.stat('status.reactions')}`})),
-  cmd('restart','Request a clean process restart when supported by the host','.restart',async ctx=>{await ctx.reply('♻️ Restart requested. The host should bring me back up automatically.');setTimeout(()=>process.exit(0),600);return {ok:true,sent:true};})
+  cmd('restart','Reconnect only your account’s WhatsApp session','.restart',async(ctx,args)=>args.length?{ok:false,message:'Usage: .restart'}:ctx.restartSession?ctx.restartSession():{ok:false,message:'Session restart is unavailable in this context.'})
 ];
 function formatDuration(seconds){const s=Math.floor(seconds),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return[d&&`${d}d`,h&&`${h}h`,m&&`${m}m`,`${s%60}s`].filter(Boolean).join(' ')}
