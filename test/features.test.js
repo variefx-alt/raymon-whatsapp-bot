@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {RaymonBot,acceptSelfCommand}=require('../lib/bot');
+const {StatusReactions}=require('../lib/status');
 const {commandMap,executeCommand,helpText}=require('../lib/commands');
 const {quotedMedia}=require('../commands/media').mediaHelpers;
 function db(){const map=new Map();return {get:(k,d)=>map.has(k)?map.get(k):d,set:(k,v)=>map.set(k,v),increment:k=>map.set(k,(map.get(k)||0)+1),wasStatusProcessed:k=>map.has('done:'+k),markStatusProcessed:k=>map.set('done:'+k,true),stat:k=>map.get(k)||0};}
@@ -25,6 +26,7 @@ test('status includes recipient, records success afterward and prevents duplicat
  const database=db();database.set('statusReact',true);database.set('statusView',true);const sent=[];
  const sock={readMessages:async()=>sent.push('read'),sendMessage:async(j,c,o)=>{assert.equal(database.wasStatusProcessed('one:222@s.whatsapp.net'),false);sent.push(o);}};
  const bot=Object.create(RaymonBot.prototype);Object.assign(bot,{db:database,config:{statusEmojis:['❤️']},sock,connected:true});
+ bot.statusHandler=new StatusReactions(bot,{ackTimeoutMs:5,spacingMs:0});
  const msg={key:{remoteJid:'status@broadcast',id:'one',participant:'222@s.whatsapp.net'},message:{videoMessage:{}}};
  await bot.handleStatus(msg,sock);await bot.handleStatus(msg,sock);
  assert.equal(sent.length,2);assert.deepEqual(sent[1].statusJidList,['222@s.whatsapp.net']);assert.equal(database.stat('status.reactions'),1);
@@ -32,7 +34,8 @@ test('status includes recipient, records success afterward and prevents duplicat
 test('failed status delivery is not marked processed',async()=>{
  const database=db();database.set('statusReact',true);
  const sock={sendMessage:async()=>{throw Error('failure');}};const bot=Object.create(RaymonBot.prototype);Object.assign(bot,{db:database,config:{statusEmojis:['❤️']},sock,connected:true});
- await bot.handleStatus({key:{id:'bad',participant:'222@s.whatsapp.net'},message:{imageMessage:{}}},sock);
+ bot.statusHandler=new StatusReactions(bot,{ackTimeoutMs:5,spacingMs:0});
+ await bot.handleStatus({key:{remoteJid:'status@broadcast',id:'bad',participant:'222@s.whatsapp.net'},message:{imageMessage:{}}},sock);
  assert.equal(database.wasStatusProcessed('bad:222@s.whatsapp.net'),false);assert.equal(database.stat('status.failures'),1);
 });
 test('help retains descriptions and permission notes',()=>{assert.match(helpText('kick'),/Group admin/);assert.match(helpText('Media tools'),/\.vv/);});
