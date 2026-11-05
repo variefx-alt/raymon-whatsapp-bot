@@ -15,14 +15,14 @@ async function fixture(t,options={}){
  const ctx=(number='22222222222',overrides={})=>({config:main.config,db,sock:main.sock,updates:service,sessions,sender:`${number}@s.whatsapp.net`,senderNumber:number,jid:`${number}@s.whatsapp.net`,isGroup:false,logger:{error(){},warn(){}},...overrides});
  return {root,file,db,main,sessions,service,sent,warnings,ctx,extra,advance:ms=>clock+=ms};
 }
-test('this release announces automatic alerts, default-on behavior, commands and restrictions accurately',()=>{
- const text=renderRelease();assert.match(text,/ON by default/);assert.match(text,/feature itself/);assert.match(text,/\.updatealerts off/);assert.match(text,/\.updates/);assert.match(text,/personal DMs/);assert.ok(text.length<=4000);
+test('the current release notice includes its title, summary, update controls and limits',()=>{
+ const text=renderRelease();assert.match(text,/ON by default/);assert.ok(text.includes(current.title));assert.ok(text.includes(current.summary));assert.match(text,/\.updatealerts off/);assert.match(text,/\.updates/);assert.match(text,/personal DMs/);assert.ok(text.length<=4000);
  for(const command of ['updates','updatealerts'])assert.ok(commandMap.has(command));
  assert.throws(()=>renderRelease({...current,id:'invalid release id'}));assert.throws(()=>renderRelease({...current,summary:'x'.repeat(5000)}));
 });
 test('known owners are registered automatically and receive one private notice per release',async t=>{
  const f=await fixture(t);f.service.connected(f.main);assert.equal(f.service.store.users()[0].enabled,true);
- await f.service.run();assert.equal(f.sent.length,1);assert.equal(f.sent[0].jid,'11111111111@s.whatsapp.net');assert.match(f.sent[0].caption,/Fresh menus/);
+ await f.service.run();assert.equal(f.sent.length,1);assert.equal(f.sent[0].jid,'11111111111@s.whatsapp.net');assert.ok(f.sent[0].caption.includes(current.title));
  f.service.connected(f.main);await f.service.run();await f.service.run();assert.equal(f.sent.length,1);
  assert.equal(f.service.store.notice(current.id,'11111111111@s.whatsapp.net').state,'sent');
 });
