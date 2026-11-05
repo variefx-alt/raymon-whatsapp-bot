@@ -102,3 +102,25 @@ test('AI-requested game commands use the same hosting account and cannot inherit
  const count=f.sent.length;await executeCommand(joinCtx,'join',[],true);assert.equal(f.sent.length,count);
  host.connected=false;const unavailable=await executeCommand(child.getCtx(f.payload(f.message(1,'.ai leave'),1),child.sock),'leave',[],true);assert.equal(unavailable.ok,false);assert.match(unavailable.message,/reconnecting/);
 });
+test('a child-hosted lobby accepts .join even when ONLY the main socket receives the command',async t=>{
+ const f=await fixture(t);await f.deliver(f.message(1,'.scramble start 1 10'),[1]);const g=f.bots[1].games.active.get(f.jid);assert.ok(g);
+ const join=f.message(0,'.join',{quote:f.sent.find(m=>m.text?.includes('Registration open')).key.id,quoteHost:1});
+ const before=f.sent.length;await f.deliver(join,[0]);assert.equal(g.players.length,1);assert.equal(g.players[0].key,f.numbers[0]+'@s.whatsapp.net');
+ assert.equal(f.sent.filter(m=>m.text?.includes('registered — player')).length,1);assert.equal(f.sent.at(-1).account,1);assert.ok(f.sent.length>before);
+ const count=f.sent.length;await f.deliver(join,[1]);assert.equal(f.sent.length,count);assert.equal(g.players.length,1);
+});
+for(const type of TYPES)test(`a main-hosted ${type} accepts single-socket joins and own-account answers without host delivery`,async t=>{
+ const f=await fixture(t);await f.deliver(f.message(0,`.${type} start 1 10`),[0]);const g=f.bots[0].games.active.get(f.jid);
+ await f.deliver(f.message(1,'.join',{lid:true}),[1]);assert.equal(g.players.length,1);
+ await f.deliver(f.message(2,'.join'),[1]);assert.equal(g.players.length,2);await f.deliver(f.message(0,'.begin'),[0]);
+ const first=g.questionId,answer=f.message(1,g.answer,{quote:first,lid:true});const before=f.sent.length;
+ await f.deliver(f.message(2,g.answer,{quote:first}),[1]);assert.equal(g.turn,0);assert.equal(f.sent.length,before);
+ await f.deliver(answer,[1]);assert.equal(g.turn,1);assert.equal(f.bots[0].db.scoreFor(f.numbers[1]+'@s.whatsapp.net').points,1);
+ const count=f.sent.length;await f.deliver(answer,[0]);assert.equal(f.sent.length,count);assert.equal(g.turn,1);
+ await f.deliver(f.message(2,g.answer,{quote:g.questionId}),[1]);assert.equal(f.bots[0].games.count(),0);assert.ok(f.sent.every(m=>m.account===0));
+});
+test('a private receiving account forwards ordinary players only to a public game host',async t=>{
+ const f=await fixture(t);await f.deliver(f.message(1,'.quiz start'),[1]);f.bots[0].db.set('mode','private');
+ await f.deliver(f.message(2,'.join'),[0]);assert.equal(f.bots[1].games.active.get(f.jid).players.length,1);
+ f.bots[1].db.set('mode','private');await f.deliver(f.message(0,'.join'),[0]);assert.equal(f.bots[1].games.active.get(f.jid).players.length,1);assert.match(f.sent.at(-1).text,/private mode/);
+});
