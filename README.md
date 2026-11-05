@@ -44,7 +44,7 @@ In a group, address the bot by mentioning it, replying to it, or using its name.
 
 ## Feature behavior and limits
 
-- **Private mode:** only the verified owner can use bot commands. All automated group moderation and welcome/goodbye actions are suspended in this mode. In public mode, a group admin can enable each group feature. The owner can still operate explicit settings and moderation commands.
+- **Private mode:** ordinary bot commands are restricted to the verified owner. Anyone can read `.updates` or manage their own `.updatealerts` preference. All automated group moderation and welcome/goodbye actions are suspended in this mode. In public mode, a group admin can enable each group feature. The owner can still operate explicit settings and moderation commands.
 - **Status reactions:** limited to 30 reactions per hour with a delay and duplicate tracking. Configure a fixed emoji, a random list, or excluded contacts with `.setemoji` and `.statusexclude`. WhatsApp/Baileys may reject or change status reaction behavior; successful support must be confirmed in a live linked account.
 - **Status saving:** reply directly to a photo/video status with `.savestatus`. This works only if WhatsApp includes the media in the quoted message delivered to the bot. It cannot retrieve expired, hidden or otherwise unavailable status media. Files are temporary and removed after delivery.
 - **Group moderation:** `.kick`, `.promote`, `.demote`, `.warn`, `.antilink`, `.antispam`, `.antiflood`, `.welcome`, `.goodbye`, `.setrules`, `.rules`, `.grouplock`, and `.groupunlock`. Manual moderation checks sender and bot admin rights. Automated message removal requires the bot to be a group admin. Flood and duplicate tracking is in memory, so it resets when the process restarts.
@@ -105,9 +105,11 @@ The menu image is shipped in `assets/menu.jpg`; include the assets directory dur
 
 ### Latest .vv access change
 
-`.vv` is available to other users in public mode and sends only to the requesting user’s DM (including requests made in groups). Arbitrary recipient selection is disabled. `.disable .vv` and `.enable .vv` remain owner-only. Private mode still restricts all commands to the owner.
+`.vv` is available to other users in public mode and sends only to the requesting user’s DM (including requests made in groups). Arbitrary recipient selection is disabled. `.disable .vv` and `.enable .vv` remain owner-only. Private mode still restricts ordinary commands to the owner; `.updates` and personal `.updatealerts` preferences remain available.
 
 ## Baileys compatibility update
+
+Automatic private release notices are now **on by default** for registered users. This release announces the update-alert feature itself. `.updatealerts off` unsubscribes, `.updatealerts on` subscribes again, and `.updates` shows the current notice. Preferences and notice history survive restarts and are shared across linked accounts to avoid duplicate notices where identities can be verified. See [UPDATE_ALERTS.md](UPDATE_ALERTS.md) for recipient registration, safe retry behavior and deployment. Future announcements ship with a new release ID and accurate notes in `releases/current.json`.
 
 Automatic fixed-heart status reactions now have `.statuslike on|off` controls, recipient normalization and explicit server acknowledgement tracking. See [STATUS_LIKES.md](STATUS_LIKES.md) for deployment, limits and the required live native-like check. Include the new `lib/status.js` when uploading this release. A submitted or server-accepted heart is not proof of a visible native green-heart like.
 

@@ -4,6 +4,7 @@ const config=require('./config');
 const {Database}=require('./lib/database');
 const {SessionManager}=require('./lib/sessions');
 const {RaymonBot,logger}=require('./lib/bot');
+const {UpdateAlerts}=require('./lib/updates');
 
 async function main(){
   for(const dir of [config.dataDir,config.tempDir])fs.mkdirSync(dir,{recursive:true,mode:0o700});
@@ -13,7 +14,8 @@ async function main(){
   const db=await new Database(path.join(config.dataDir,'raymon.sqlite')).init();
   db.clearTransient(['quiz:','trivia:','riddle:','guess:']);
   const bot=new RaymonBot(config,db);const sessions=new SessionManager(config,db,RaymonBot);bot.sessions=sessions;sessions.primary=bot;let shutting=false;
-  const shutdown=async signal=>{if(shutting)return;shutting=true;logger.info({signal},'Shutting down RAYMON BOT cleanly.');await sessions.stop();await bot.stop();db.close();process.exit(0);};
+  sessions.updates=new UpdateAlerts(sessions,db);
+  const shutdown=async signal=>{if(shutting)return;shutting=true;logger.info({signal},'Shutting down RAYMON BOT cleanly.');await sessions.updates.stop();await sessions.stop();await bot.stop();db.close();process.exit(0);};
   process.on('SIGINT',()=>shutdown('SIGINT'));process.on('SIGTERM',()=>shutdown('SIGTERM'));
   process.on('uncaughtException',err=>{logger.fatal({err},'Uncaught exception; exiting for host restart.');shutdown('uncaughtException');});
   process.on('unhandledRejection',err=>logger.error({err},'Unhandled promise rejection'));
