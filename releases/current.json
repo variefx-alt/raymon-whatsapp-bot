@@ -1,7 +1,7 @@
 {
-  "id": "2026-11-05-shared-group-games-v1",
-  "title": "Group game registration fixed",
-  "summary": "Players can now join the same group game even when they use another linked RAYMON BOT account. Duplicate game responses are prevented.",
+  "id": "2026-11-05-game-event-forwarding-v2",
+  "title": "Silent group joins corrected",
+  "summary": "Group game commands and answers now forward directly to the hosting account, even when only another linked account receives the message. Late duplicate copies are ignored.",
   "sections": [
     {
       "heading": "Join and play",
