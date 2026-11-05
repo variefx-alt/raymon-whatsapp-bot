@@ -59,8 +59,8 @@ test('bad announcement inputs fail before creating jobs, and ambiguous sends are
 test('two simultaneous list responses alternate still and animation, preserve all text and persist the next choice',async t=>{
  const f=await fixture(t),ctx=f.ctx(),text='List '+ 'x'.repeat(2200);
  await Promise.all([sendList(ctx,text),sendList(ctx,'Second list')]);
- assert.equal(f.sent[0].image.url,assets.still);assert.equal(f.sent[0].caption+f.sent[1].text,text);
- assert.equal(f.sent[2].video.url,assets.animation);assert.equal(f.sent[2].gifPlayback,true);
+ assert.equal(f.sent.length,2);assert.equal(f.sent[0].image.url,assets.still);assert.equal(f.sent[0].caption,text);
+ assert.equal(f.sent[1].video.url,assets.animation);assert.equal(f.sent[1].gifPlayback,true);
  await sendList(ctx,'Third');await f.restart();await sendList(f.ctx(),'Fourth');assert.equal(f.sent.at(-1).video.url,assets.animation);
  assert.equal(f.sent.some(m=>m.image?.url===assets.announcement),false);
 });
@@ -101,4 +101,17 @@ test('manual announcements route recipients across isolated linked accounts and 
  f.service.announce(f.ctx(),'An update for both accounts');await f.service.run();await f.service.run();
  assert.equal(f.sent.length,2);assert.equal(f.sent.find(m=>m.jid==='44444444444@s.whatsapp.net').child,true);
  assert.ok(f.service.store.users().every(u=>!u.enabled));assert.equal(f.bot.connected,true);assert.equal(child.connected,true);
+});
+
+test('complete menu and help each arrive as exactly one media caption, including actual Baileys encoding',async t=>{
+ const f=await fixture(t),ctx=f.ctx();const {generateWAMessageContent}=require('@whiskeysockets/baileys');
+ const options={upload:async()=>({mediaUrl:'https://example.invalid/mock-media',directPath:'/mock-media'})};
+ for(const name of ['menu','help']){
+  f.sent.length=0;const result=await executeCommand(ctx,name,[]);assert.equal(result.sent,true);
+  const responses=f.sent.filter(m=>!m.react);assert.equal(responses.length,1);
+  const body=responses[0];assert.ok(body.caption.length>900);assert.ok(body.caption.includes('.delete (reply to message)'));
+  assert.ok(body.caption.includes('.menu'));assert.ok(!body.text);
+  const encoded=await generateWAMessageContent(body,options);
+  assert.equal((encoded.imageMessage||encoded.videoMessage).caption,body.caption);
+ }
 });
