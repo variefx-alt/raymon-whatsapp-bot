@@ -1,21 +1,21 @@
 {
-  "id": "2026-11-05-single-message-menus-v1",
-  "title": "Fresh menus — single-message fix",
-  "summary": "Menus and list responses now arrive with their complete text and picture or animation together in one message, without cut-off commands or separate continuation messages.",
+  "id": "2026-11-05-shared-group-games-v1",
+  "title": "Group game registration fixed",
+  "summary": "Players can now join the same group game even when they use another linked RAYMON BOT account. Duplicate game responses are prevented.",
   "sections": [
     {
-      "heading": "How it works",
+      "heading": "Join and play",
       "lines": [
-        "Use .menu, .dashboard or list commands to see the alternating artwork. Your account keeps its place after restarts.",
-        "Automatic update alerts remain ON by default, with one notice per release in personal DMs.",
-        "This notice explains the single-message menu feature itself."
+        "Start .scramble start 10 30 (or .quiz, .trivia, .guess, .riddle), then .join and .begin.",
+        "Reply directly to your own question. Turns, timers and scores stay with the hosting account.",
+        "Registration: 5 minutes, up to 50 players. Start a fresh game after a hosting restart."
       ]
     },
     {
-      "heading": "Your controls",
+      "heading": "Permissions and updates",
       "lines": [
-        ".updatealerts on | .updatealerts off — your automatic alert preference.",
-        ".updates — read the latest notice. Account owners alone can open .dashboard."
+        "The hosting account must use public mode for other players. Only the game host, hosting account owner or group admin can begin/stop.",
+        "Automatic alerts remain ON by default in personal DMs. .updatealerts off / on controls yours; .updates reads the latest notice."
       ]
     }
   ],
