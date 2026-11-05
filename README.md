@@ -189,7 +189,7 @@ Automated tests cover emoji validation/account isolation, mocked Gemini translat
 
 ### Announcement artwork and alternating menu media
 
-Updates use the dedicated name-only RAYMON BOT image. Menus, help, account dashboards and list commands alternate between the supplied anime still and animation. The next selection persists per account, including across restarts. Group dashboard requests remain private to that account's verified owner. Long responses continue as text without dropping entries; animation is bundled as an MP4 with GIF playback and its own thumbnail, so menu animation does not need FFmpeg installed on the host.
+Updates use the dedicated name-only RAYMON BOT image. Menus, help, account dashboards and list commands alternate between the supplied anime still and animation. The next selection persists per account, including across restarts. Group dashboard requests remain private to that account's verified owner. The complete menu or list is attached as one media caption, without splitting commands or sending a second text message. WhatsApp controls its own “Read more” display. If artwork is unavailable, the complete response is sent as one text message. Animation is bundled as an MP4 with GIF playback and its own thumbnail, so menu animation does not need FFmpeg installed on the host.
 
 Deploy the entire `assets/` directory together with the updated commands and libraries. Stop the host, pull `main`, then start. Keep `.env`, `data/`, `AUTH_DIR` and all paired accounts unchanged. SQLite adds the announcement queue and multipart progress column without resetting settings or authentication. The current release is announced once to subscribed registered users; it does not list hidden controls.
 
