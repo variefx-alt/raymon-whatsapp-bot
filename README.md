@@ -109,6 +109,8 @@ The menu image is shipped in `assets/menu.jpg`; include the assets directory dur
 
 ## Baileys compatibility update
 
+Automatic fixed-heart status reactions now have `.statuslike on|off` controls, recipient normalization and explicit server acknowledgement tracking. See [STATUS_LIKES.md](STATUS_LIKES.md) for deployment, limits and the required live native-like check. Include the new `lib/status.js` when uploading this release. A submitted or server-accepted heart is not proof of a visible native green-heart like.
+
 For the latest targeted message-resend repair and non-destructive deployment steps, see [DECRYPTION_FIX.md](DECRYPTION_FIX.md). The dependency stays pinned to the latest checked official release, `7.0.0-rc14`; existing linked sessions are preserved. Live WhatsApp decryption must still be verified after deployment.
 
 Pinned to official `7.0.0-rc14`, a release candidate with revised media, encryption, retry and LID handling. This is a protocol compatibility change; actual WhatsApp delivery must still be tested live. Node 22.12+ is required by this CommonJS loader; the hosting runtime observed is Node 24.22.1. Installation and imports were tested with install scripts and Git downloads disabled. The previous libsignal override is no longer used; dependencies resolve from npm.
