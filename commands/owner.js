@@ -3,6 +3,7 @@ const onOff = value => ['on','off'].includes(String(value).toLowerCase());
 
 module.exports = [
   ...require('./away'),
+  ...require('./account'),
   ...['disable','enable'].map(action=>cmd(action,`${action} the owner media forwarding command`,`.${action} .vv`,async(ctx,args)=>{
     if(args.length!==1||args[0].replace(/^\./,'').toLowerCase()!=='vv')return {ok:false,message:`Usage: .${action} .vv`};
     ctx.db.set('feature.vv',action==='enable');return {ok:true,message:`.vv is now ${action==='enable'?'enabled':'disabled'}.`};
@@ -14,7 +15,6 @@ module.exports = [
   }),
   cmd('statusstats','Show status delivery diagnostics','.statusstats',async ctx=>({ok:true,message:`📸 *Status diagnostics*\nView: ${ctx.db.get('statusView',false)?'ON':'OFF'} • React: ${ctx.db.get('statusReact',false)?'ON':'OFF'}\nReceived: ${ctx.db.stat('status.received')}\nView requests (unconfirmed): ${ctx.db.stat('status.views')}\nReaction requests (unconfirmed): ${ctx.db.stat('status.reactions')}\nServer accepted: ${ctx.db.stat('status.accepted')}\nServer rejected: ${ctx.db.stat('status.rejected')}\nFailures: ${ctx.db.stat('status.failures')}\nRate limited: ${ctx.db.stat('status.rateLimited')}\nLast result: ${ctx.db.get('status.lastResult','No attempt yet')}\nOnly statuses delivered to this linked device can be handled. Limit: 30/hour.`})),
   {...cmd('owner','Show who owns RAYMON BOT','.owner',async()=>({ok:true,message:'owned by HITMAN AKA Raymon requested by NAMELESS'})),ownerOnly:false},
-  cmd('dashboard','Show the private owner dashboard','.dashboard',async ctx=>({ok:true,message:`🔐 *RAYMON BOT OWNER PANEL*\nMode: *${ctx.db.get('mode','private')}*\nAuto replies: *${ctx.db.get('autoReply',false)?'ON':'OFF'}*\nStatus reactions: *${ctx.db.get('statusReact',false)?'ON':'OFF'}*\nGroups loaded: *${ctx.groupCount}*\nCommands run: *${ctx.db.stat('commands.total')||'—'}*\n\nUse .settings for configuration commands.`})),
   cmd('settings','Show current persistent settings','.settings',async ctx=>({ok:true,message:`⚙️ *Settings*\nMode: ${ctx.db.get('mode','private')}\nAuto status reactions: ${ctx.db.get('statusReact',false)?'on':'off'}\nEmoji mode: ${ctx.db.get('statusEmojiMode','random')}\nFixed emoji: ${ctx.db.get('statusEmoji','❤️')}\nSelected emojis: ${(ctx.db.get('statusEmojis',ctx.config.statusEmojis)).join(' ')}\nAuto replies: ${ctx.db.get('autoReply',false)?'on':'off'}\nExcluded status contacts: ${(ctx.db.get('statusExclusions',[])).length}`})),
   cmd('mode','Set private or public access','.mode private|public',async(ctx,args)=>{
     const mode=String(args[0]||'').toLowerCase(); if(!['private','public'].includes(mode)) return {ok:false,message:'Usage: .mode private or .mode public'};
