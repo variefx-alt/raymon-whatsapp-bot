@@ -8,14 +8,14 @@ function context(extra={}){
  db:{get:(k,d)=>data.has(k)?data.get(k):d,set:(k,v)=>data.set(k,v),increment(){}},
  sock:{sendMessage:async(jid,body)=>sent.push({jid,...body})},logger:{warn(){},error(){}},isGroupAdmin:async()=>false,sent,...extra};
 }
-test('hack sends exactly 70 distinct ordered lines to the invoking chat',async()=>{
- const ctx=context(),engine=new HackSequence({wait:async()=>{}});
- assert.equal(LINES.length,70);assert.equal(new Set(LINES).size,70);
+test('hack sends exactly 100 distinct ordered lines to the invoking chat',async()=>{
+ const waits=[],ctx=context(),engine=new HackSequence({wait:async ms=>{waits.push(ms);}});
+ assert.equal(LINES.length,100);assert.equal(new Set(LINES).size,100);
  assert.equal((await engine.execute(ctx)).sent,true);
  await engine.active.get(ctx.jid).done;
- assert.equal(ctx.sent.length,70);
- ctx.sent.forEach((m,i)=>{assert.equal(m.jid,ctx.jid);assert.equal(m.text,`[${String(i+1).padStart(2,'0')}/70] ${LINES[i]}`);assert.doesNotMatch(m.text,/simulation|raymon|\p{Extended_Pictographic}/iu);});
- assert.equal(engine.active.size,0);
+ assert.equal(ctx.sent.length,100);
+ ctx.sent.forEach((m,i)=>{assert.equal(m.jid,ctx.jid);assert.equal(m.text,LINES[i]);assert.doesNotMatch(m.text,/^\[\d+\/\d+\]/);assert.doesNotMatch(m.text,/simulation|raymon|\p{Extended_Pictographic}/iu);});
+ assert.equal(engine.active.size,0);assert.equal(waits.length,99);assert.ok(waits.every(ms=>ms===250));
  assert.equal((await new HackSequence().execute(ctx)).ok,false); // DB cooldown survives runner replacement.
 });
 test('hack cancellation prevents later sends and restricts who can stop it',async()=>{
@@ -26,12 +26,10 @@ test('hack cancellation prevents later sends and restricts who can stop it',asyn
  assert.equal((await engine.execute(ctx,['stop'])).ok,true);
  assert.equal(ctx.sent.length,1);assert.equal(engine.active.size,0);
 });
-test('group permission, usage and per-account concurrency are enforced',async()=>{
+test('any group member can start; usage and per-account concurrency remain enforced',async()=>{
  const engine=new HackSequence();const ctx=context({isGroup:true,jid:'group@g.us'});
- assert.equal((await engine.execute(ctx)).ok,false);
  assert.equal((await engine.execute(ctx,['123456'])).ok,false);
- ctx.isGroupAdmin=async()=>true;
- await engine.execute(ctx);const other=context({jid:'second'});await engine.execute(other);
+ assert.equal((await engine.execute(ctx)).sent,true);const other=context({jid:'second'});await engine.execute(other);
  assert.equal((await engine.execute(context({jid:'third'}))).ok,false);
  await engine.execute(ctx,['stop']);await engine.execute(other,['stop']);
 });
