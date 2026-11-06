@@ -60,6 +60,36 @@ const LINES=Object.freeze([
   "Processing data blocks: 81%.",
   "Processing data blocks: 100%.",
   "Container processing complete.",
+  "Preparing secondary analysis stage...",
+  "Loading session diagnostics...",
+  "Checking route consistency...",
+  "Route consistency verified.",
+  "Inspecting transport buffers...",
+  "Transport buffers synchronized.",
+  "Building execution timeline...",
+  "Execution timeline assembled.",
+  "Reviewing endpoint responses...",
+  "Endpoint responses catalogued.",
+  "Validating protocol sequence...",
+  "Protocol sequence verified.",
+  "Inspecting resource manifest...",
+  "Resource manifest indexed.",
+  "Comparing container signatures...",
+  "Container signatures aligned.",
+  "Tracing connection checkpoints...",
+  "Connection checkpoints resolved.",
+  "Checking channel permissions...",
+  "Channel permission check complete.",
+  "Preparing result structure...",
+  "Result structure initialized.",
+  "Consolidating analysis records...",
+  "Analysis records consolidated.",
+  "Checking output consistency...",
+  "Output consistency confirmed.",
+  "Preparing completion summary...",
+  "Completion summary assembled.",
+  "Verifying final checkpoint...",
+  "Final checkpoint verified.",
   "Verifying output integrity...",
   "Integrity verification passed.",
   "Checking connection stability...",
@@ -91,7 +121,6 @@ class HackSequence {
       await current.done;
       return {ok:true,message:'Sequence stopped.'};
     }
-    if(ctx.isGroup&&!(await ctx.isGroupAdmin(ctx.sender,ctx.jid)))return {ok:false,message:'A group admin must start the 70-message sequence.'};
     if(this.active.has(ctx.jid))return {ok:false,message:'A sequence is already running here. Use .hack stop.'};
     if(this.active.size>=2)return {ok:false,message:'Two sequences are already running. Try again later.'};
     const keys=[`hack:chat:${ctx.jid}`,`hack:user:${ctx.sender}`];
@@ -109,7 +138,7 @@ class HackSequence {
       for(let i=0;i<LINES.length;i++){
         if(i)await this.wait(this.interval,undefined,{signal:state.controller.signal});
         if(state.controller.signal.aborted||ctx.isActive?.()===false||ctx.db.get('mode','private')==='private'&&ctx.senderNumber!==ctx.config.ownerNumber)return;
-        await ctx.sock.sendMessage(ctx.jid,{text:`[${String(i+1).padStart(2,'0')}/70] ${LINES[i]}`});
+        await ctx.sock.sendMessage(ctx.jid,{text:LINES[i]});
       }
     }catch(error){
       if(!state.controller.signal.aborted)ctx.logger?.warn?.('Hack entertainment sequence stopped after a delivery failure.');
@@ -119,7 +148,7 @@ class HackSequence {
 }
 const engines=new WeakMap();
 function engine(db){if(!engines.has(db))engines.set(db,new HackSequence());return engines.get(db);}
-module.exports=[{name:'hack',description:'Run a fictional 70-message hacker prank (group admins only in groups); stop with .hack stop',usage:'.hack | .hack stop',category:'Games & fun',execute:(ctx,args)=>engine(ctx.db).execute(ctx,args)}];
+module.exports=[{name:'hack',description:'Run a fictional 100-message hacker prank; any member may start in public mode; stop with .hack stop',usage:'.hack | .hack stop',category:'Games & fun',execute:(ctx,args)=>engine(ctx.db).execute(ctx,args)}];
 module.exports.HackSequence=HackSequence;
 module.exports.LINES=LINES;
 module.exports.cancelFor=db=>engines.get(db)?.cancelAll();
