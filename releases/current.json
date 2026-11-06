@@ -1,21 +1,21 @@
 {
-  "id": "2026-11-05-game-event-forwarding-v2",
-  "title": "Silent group joins corrected",
-  "summary": "Group game commands and answers now forward directly to the hosting account, even when only another linked account receives the message. Late duplicate copies are ignored.",
+  "id": "2026-11-06-hack100-tagall-v1",
+  "title": "100-message hack sequence and Tag All",
+  "summary": "Group members can now start .hack without admin rights. It sends 100 unnumbered messages at the same 250 ms pace.",
   "sections": [
     {
-      "heading": "Join and play",
+      "heading": "Group mentions",
       "lines": [
-        "Start .scramble start 10 30 (or .quiz, .trivia, .guess, .riddle), then .join and .begin.",
-        "Reply directly to your own question. Turns, timers and scores stay with the hosting account.",
-        "Registration: 5 minutes, up to 50 players. Start a fresh game after a hosting restart."
+        ".tagall — list and mention all current group members. Everyone can use it by default.",
+        "Only this bot account’s verified owner can change access: .tagallaccess everyone | admins.",
+        "Use .tagallaccess to check it. Settings survive restarts. Large groups use pages of 100; cooldown: 60 seconds."
       ]
     },
     {
-      "heading": "Permissions and updates",
+      "heading": "Limits and controls",
       "lines": [
-        "The hosting account must use public mode for other players. Only the game host, hosting account owner or group admin can begin/stop.",
-        "Automatic alerts remain ON by default in personal DMs. .updatealerts off / on controls yours; .updates reads the latest notice."
+        "Public mode is required for other users. .hack stop and existing five-minute hack cooldown remain.",
+        "Automatic alerts remain ON by default in personal DMs. .updatealerts off / on controls yours; .updates reads this notice."
       ]
     }
   ],
