@@ -23,6 +23,7 @@ function availableQuotedMedia(ctx){
     if(inner){m=inner;continue;}
     if(m.imageMessage)return {type:'image',message:m.imageMessage};
     if(m.videoMessage)return {type:'video',message:m.videoMessage};
+    if(m.audioMessage?.ptt||m.audioMessage?.viewOnce)return {type:'audio',message:m.audioMessage};
     return null;
   }
   return null;
@@ -33,7 +34,7 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
   if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv is disabled. Use .enable .vv to turn it on.'};
   if(args.length)return {ok:false,message:'Reply to the media with .vv. It is sent only to your own DM.'};
   const media=availableQuotedMedia(ctx);
-  if(!media||!media.message.mediaKey||(!media.message.directPath&&!media.message.url))return {ok:false,message:'Reply to an available photo/video with .vv. WhatsApp has not supplied downloadable media here; expired or unavailable media cannot be recovered.'};
+  if(!media||!media.message.mediaKey||(!media.message.directPath&&!media.message.url))return {ok:false,message:'Reply to an available photo, video or voice note with .vv. WhatsApp has not supplied downloadable media here; expired or unavailable media cannot be recovered.'};
   let data;
   try{data=await download(media,ctx.config.maxMediaBytes);}catch(error){
     const code=safeMediaCode(error);
@@ -42,7 +43,10 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
   }
   if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv was disabled; delivery cancelled.'};
   try{
-    await ctx.sock.sendMessage(target,{[media.type]:data,caption:'⚡ RAYMON BOT • Requested media'});
+    const payload=media.type==='audio'
+      ?{audio:data,ptt:true,mimetype:media.message.mimetype||'audio/ogg; codecs=opus'}
+      :{[media.type]:data,caption:'⚡ RAYMON BOT • Requested media'};
+    await ctx.sock.sendMessage(target,payload);
     return {ok:true,sent:true};
   }catch{
     ctx.logger?.warn?.({phase:'send',mediaType:media.type},'Requested media send failed');
@@ -51,7 +55,7 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
 }
 
 module.exports=[
-  cmd('vv','Send available quoted photo/video, including view-once, to your own DM','.vv (reply to media)',(ctx,args)=>forwardAvailableMedia(ctx,args)),
+  cmd('vv','Send an available quoted photo, video or voice note to your own DM','.vv (reply to media)',(ctx,args)=>forwardAvailableMedia(ctx,args)),
   cmd('sticker','Convert a replied image or short video into a WhatsApp sticker','.sticker (reply to image/video)',async(ctx)=>{
     const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply to an image or video with .sticker. Animated stickers need FFmpeg installed on the host.'};
     const input=await getBuffer(media,ctx.config.maxMediaBytes);const out=await temp(ctx,'webp');
