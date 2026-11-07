@@ -43,7 +43,7 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
   if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv was disabled; delivery cancelled.'};
   try{
     await ctx.sock.sendMessage(target,{[media.type]:data,caption:'⚡ RAYMON BOT • Requested media'});
-    return {ok:true,message:'📤 Media submitted to your private chat. If it shows “Waiting for this message”, delivery has not decrypted successfully.'};
+    return {ok:true,sent:true};
   }catch{
     ctx.logger?.warn?.({phase:'send',mediaType:media.type},'Requested media send failed');
     return {ok:false,message:'The media downloaded, but WhatsApp could not send it to your DM. This is a delivery/session failure, not an expired-media error.'};
