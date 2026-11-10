@@ -76,6 +76,19 @@ test('offline recipients wait for their own account connection without consuming
  const f=await fixture(t);f.service.register(f.ctx());f.main.connected=false;await f.service.run();assert.equal(f.sent.length,0);assert.equal(f.service.store.notice(current.id,'22222222222@s.whatsapp.net'),null);
  f.main.connected=true;await f.service.run();assert.equal(f.sent.length,1);
 });
+test('redeploys that change the auth directory still send old queued notices from their own account',async t=>{
+ const f=await fixture(t);
+ const primary='/previous/deploy/data/auth-fresh',child='/previous/deploy/data/accounts/33333333333/auth';
+ f.service.store.register(['22222222222@s.whatsapp.net'],primary);
+ f.service.store.register(['44444444444@s.whatsapp.net'],child);
+ await f.service.run();await f.service.run();
+ assert.deepEqual(f.sent.map(item=>item.jid),['22222222222@s.whatsapp.net']);
+ const bot={config:{ownerNumber:'33333333333',authDir:'/next/deploy/data/accounts/33333333333/auth'},connected:true,
+  sock:{user:{id:'33333333333@s.whatsapp.net'},sendMessage:async jid=>f.sent.push({jid,child:true})}};
+ f.sessions.sessions.set('33333333333',{bot});
+ await f.service.run();await f.service.run();
+ assert.deepEqual(f.sent.slice(1),[{jid:'44444444444@s.whatsapp.net',child:true}]);
+});
 test('safe transient failures retry with the same message ID and stop after three attempts',async t=>{
  const f=await fixture(t);f.service.register(f.ctx());const ids=[];f.main.sock.sendMessage=async(jid,body,opts)=>{ids.push(opts.messageId);throw Object.assign(Error('private DNS detail'),{code:'EAI_AGAIN'});};
  for(let i=0;i<3;i++){await f.service.run();f.advance(100000);}
