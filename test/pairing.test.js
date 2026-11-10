@@ -19,6 +19,27 @@ function fixture(t,options={}){
  manager.primary={sock:ctx.sock};return {config,db,manager,ctx,sent,cleanups};
 }
 function writeAuth(manager,number,registered){const dir=manager.authPath(number);fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'creds.json'),JSON.stringify({registered,test:'retained'}));return dir;}
+test('main owner recovery skips online sessions and retries only saved sessions',async t=>{
+ const {manager,ctx,db}=fixture(t);
+ const [online,offline,loggedOut,recovered]=['2349163674897','2349163674898','2349163674899','2349163674900'];
+ for(const number of [online,offline,loggedOut,recovered])writeAuth(manager,number,true);
+ const rejected=manager.authPath(loggedOut),found=manager.authPath(recovered);
+ fs.writeFileSync(path.join(rejected,'.logged-out'),'401');
+ fs.writeFileSync(path.join(found,'creds.json'),JSON.stringify({registered:true,me:{id:`${recovered}:2@s.whatsapp.net`}}));
+ db.set('paired.accounts',[online,offline,loggedOut]);
+ await manager.create(online);await manager.create(offline);
+ const onlineBot=manager.sessions.get(online).bot,offlineBot=manager.sessions.get(offline).bot;
+ onlineBot.connected=true;let retries=0;
+ onlineBot.retrySavedConnection=async()=>assert.fail('An online account must not be restarted');
+ offlineBot.retrySavedConnection=async()=>{retries++;offlineBot.connected=true;};
+ assert.equal((await manager.reconnect({...ctx,senderNumber:offline})).ok,false);
+ assert.equal((await manager.reconnect({...ctx,sock:{}})).ok,false);
+ const result=await manager.reconnect(ctx,{timeoutMs:0});
+ assert.match(result.message,/Reconnected: 1\nAlready online: 1\nStill connecting: 1\nNeed pairing: 1/);
+ assert.equal(retries,1);assert.ok(manager.sessions.has(recovered));
+ assert.equal(manager.sessions.has(loggedOut),false);
+ assert.equal(fs.readFileSync(path.join(rejected,'.logged-out'),'utf8'),'401');
+});
 test('simultaneous pair attempts reserve one account and enforce verified ownership',async t=>{
  const {manager,ctx}=fixture(t);const number='2349163674897';
  const [a,b]=await Promise.all([manager.pair(ctx,number),manager.pair(ctx,number)]);
