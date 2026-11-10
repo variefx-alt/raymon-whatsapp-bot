@@ -11,10 +11,34 @@ async function streamToBuffer(stream,limit){const chunks=[];let length=0;for awa
 function unwrap(m){if(!m)return null;if(m.viewOnceMessage||m.viewOnceMessageV2||m.viewOnceMessageV2Extension)throw new Error('View-once media cannot be exported.');if(m.ephemeralMessage)return unwrap(m.ephemeralMessage.message);if(m.imageMessage?.viewOnce||m.videoMessage?.viewOnce)throw new Error('View-once media cannot be exported.');return m;}
 function quotedMedia(ctx){const m=unwrap(ctx.quoted?.message||ctx.quotedMessage);if(!m)return null;for(const [type,key] of [['image','imageMessage'],['video','videoMessage'],['sticker','stickerMessage'],['audio','audioMessage']])if(m[key])return {type,message:m[key]};return null;}
 async function getBuffer(media,limit){return downloadVerifiedMedia(media,limit);}
-function ffmpeg(args){return new Promise((resolve,reject)=>{const p=spawn('ffmpeg',args,{stdio:['ignore','ignore','pipe']});let err='';p.stderr.on('data',d=>{err+=d.toString();if(err.length>2500)err=err.slice(-2500)});p.on('error',e=>reject(new Error(e.code==='ENOENT'?'FFmpeg is not installed on this host.':e.message)));p.on('close',code=>code===0?resolve():reject(new Error(`FFmpeg failed: ${err.slice(-500)}`)));});}
+function ffmpeg(args,timeout=0){
+  return new Promise((resolve,reject)=>{
+    const process=spawn('ffmpeg',args,{stdio:['ignore','ignore','pipe'],timeout,killSignal:'SIGKILL'});
+    let stderr='';
+    process.stderr.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-500);});
+    process.on('error',error=>{
+      if(error.code==='ENOENT')reject(Object.assign(new Error('FFmpeg is not installed on this host.'),{code:'FFMPEG_MISSING'}));
+      else reject(error);
+    });
+    process.on('close',code=>code===0?resolve():reject(new Error(`FFmpeg failed: ${stderr}`)));
+  });
+}
 async function temp(ctx,ext){fs.mkdirSync(ctx.config.tempDir,{recursive:true,mode:0o700});return path.join(ctx.config.tempDir,`raymon-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`);}
 async function imageToSticker(buffer){return sharp(buffer,{limitInputPixels:40_000_000}).resize(512,512,{fit:'inside',withoutEnlargement:true}).webp({quality:82}).toBuffer();}
 async function stickerToImage(buffer){return sharp(buffer).png().toBuffer();}
+
+async function identifySong(token,bytes,mimetype){
+  const form=new FormData();
+  form.append('api_token',token);
+  form.append('file',new Blob([bytes],{type:mimetype}),mimetype==='audio/mpeg'?'audio.mp3':'audio');
+  const response=await fetch('https://api.audd.io/',{method:'POST',body:form,signal:AbortSignal.timeout(20_000)});
+  if(!response.ok)throw new Error('AudD request failed');
+  const data=await response.json();
+  if(data.status==='error')throw new Error('AudD recognition failed');
+  const song=data.result;
+  if(!song?.title||!song.artist)return {ok:true,message:'I could not identify a song in that clip.'};
+  return {ok:true,message:`🎵 *${song.title}* — ${song.artist}${song.album?`\nAlbum: ${song.album}`:''}${song.song_link?`\n${song.song_link}`:''}`};
+}
 
 function availableQuotedMedia(ctx){
   let m=ctx.quoted?.message||ctx.quotedMessage;
@@ -55,6 +79,7 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
 }
 
 module.exports=[
+  ...require('./creative')({quotedMedia,getBuffer,ffmpeg,temp,identifySong}),
   cmd('vv','Send an available quoted photo, video or voice note to your own DM','.vv (reply to media)',(ctx,args)=>forwardAvailableMedia(ctx,args)),
   cmd('sticker','Convert a replied image or short video into a WhatsApp sticker','.sticker (reply to image/video)',async(ctx)=>{
     const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply to an image or video with .sticker. Animated stickers need FFmpeg installed on the host.'};
@@ -75,7 +100,7 @@ module.exports=[
   cmd('gif','Search a GIF by phrase (requires GIPHY_API_KEY)','.gif search terms',async(ctx,args)=>{if(!ctx.config.giphyApiKey)return {ok:false,message:'GIF search needs optional GIPHY_API_KEY.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .gif search terms'};const url=new URL('https://api.giphy.com/v1/gifs/search');url.search=new URLSearchParams({api_key:ctx.config.giphyApiKey,q,limit:'1',rating:'pg'});const r=await fetch(url);if(!r.ok)throw new Error('GIF provider request failed');const data=await r.json();const gif=data.data?.[0]?.images?.original?.mp4;if(!gif)return {ok:true,message:'No GIF result found.'};await ctx.sock.sendMessage(ctx.jid,{video:{url:gif},gifPlayback:true,caption:`GIF: ${q}`},{quoted:ctx.message});return {ok:true,sent:true};}),
   cmd('movie','Find movie details from TMDB (metadata only)','.movie title',async(ctx,args)=>{if(!ctx.config.tmdbApiKey)return {ok:false,message:'Movie search needs optional TMDB_API_KEY. TMDB provides metadata, not movie downloads.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .movie movie title'};const u=new URL('https://api.themoviedb.org/3/search/movie');u.search=new URLSearchParams({api_key:ctx.config.tmdbApiKey,query:q});const r=await fetch(u);if(!r.ok)throw new Error('TMDB request failed');const d=await r.json(),m=d.results?.[0];return {ok:true,message:m?`🎬 *${m.title}* (${(m.release_date||'').slice(0,4)||'year unknown'})\n⭐ ${m.vote_average||'—'}/10\n${m.overview||'No overview available.'}\n\nTMDB supplies movie information, not downloadable movie files.`:'No movie result found.'};}),
   cmd('music','Search for a song/artist using Genius (metadata/page links only)','.music song or artist',async(ctx,args)=>{if(!ctx.config.geniusToken)return {ok:false,message:'Music search needs optional GENIUS_ACCESS_TOKEN. This finds song pages; it does not download music.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .music song or artist'};const r=await fetch(`https://api.genius.com/search?q=${encodeURIComponent(q)}`,{headers:{Authorization:`Bearer ${ctx.config.geniusToken}`}});if(!r.ok)throw new Error('Genius request failed');const d=await r.json(),h=d.response?.hits?.[0]?.result;return {ok:true,message:h?`🎵 *${h.title}* — ${h.primary_artist.name}\n${h.url}\n\nThis is a song information page, not an MP3 download.`:'No song page found.'};}),
-  cmd('identify','Identify a song from replied audio using AudD','.identify (reply to audio)',async ctx=>{if(!ctx.config.auddToken)return {ok:false,message:'Song identification needs optional AUDD_API_TOKEN.'};const media=quotedMedia(ctx);if(media?.type!=='audio')return {ok:false,message:'Reply to an audio clip with .identify.'};const b=await getBuffer(media,ctx.config.maxMediaBytes);const form=new FormData();form.append('api_token',ctx.config.auddToken);form.append('file',new Blob([b],{type:media.message.mimetype||'audio/ogg'}),'audio');const r=await fetch('https://api.audd.io/',{method:'POST',body:form});if(!r.ok)throw new Error('AudD request failed');const data=await r.json();const song=data.result;if(!song)return {ok:true,message:'I could not identify a song in that clip.'};return {ok:true,message:`🎵 *${song.title}* — ${song.artist}${song.album?`\nAlbum: ${song.album}`:''}${song.song_link?`\n${song.song_link}`:''}`};}),
+  cmd('identify','Identify a song from replied audio using AudD','.identify (reply to audio)',async ctx=>{if(!ctx.config.auddToken)return {ok:false,message:'Song identification needs optional AUDD_API_TOKEN.'};const media=quotedMedia(ctx);if(media?.type!=='audio')return {ok:false,message:'Reply to an audio clip with .identify.'};const bytes=await getBuffer(media,ctx.config.maxMediaBytes);return identifySong(ctx.config.auddToken,bytes,media.message.mimetype||'audio/ogg');}),
   cmd('audioconvert','Convert replied audio to MP3 with FFmpeg','.audioconvert (reply to audio)',async(ctx)=>{const media=quotedMedia(ctx);if(media?.type!=='audio')return {ok:false,message:'Reply to an audio message with .audioconvert.'};const b=await getBuffer(media,ctx.config.maxMediaBytes),src=await temp(ctx,'input'),out=await temp(ctx,'mp3');try{fs.writeFileSync(src,b,{mode:0o600});await ffmpeg(['-y','-i',src,'-vn','-codec:a','libmp3lame','-q:a','4',out]);await ctx.sock.sendMessage(ctx.jid,{audio:{url:out},mimetype:'audio/mpeg',fileName:'converted.mp3'},{quoted:ctx.message});return {ok:true,sent:true};}finally{fs.rmSync(src,{force:true});fs.rmSync(out,{force:true});}})
 ];
 
