@@ -5,10 +5,16 @@ module.exports = [
   ...require('./away'),
   ...require('./account'),
   ...['disable','enable'].map(action=>cmd(action,`${action} the owner media forwarding command`,`.${action} .vv`,async(ctx,args)=>{
-    if(args.length!==1||args[0].replace(/^\./,'').toLowerCase()!=='vv')return {ok:false,message:`Usage: .${action} .vv`};
-    ctx.db.set('feature.vv',action==='enable');return {ok:true,message:`.vv is now ${action==='enable'?'enabled':'disabled'}.`};
+    const prefix=ctx.prefix||'.',target=args[0]||'';
+    const name=target.startsWith(prefix)?target.slice(prefix.length):target.replace(/^\./,'');
+    if(args.length!==1||name.toLowerCase()!=='vv')return {ok:false,message:`Usage: ${prefix}${action} ${prefix}vv`};
+    ctx.db.set('feature.vv',action==='enable');return {ok:true,message:`${prefix}vv is now ${action==='enable'?'enabled':'disabled'}.`};
   })),
   cmd('pair','Link an additional WhatsApp account','.pair country-code-number',async(ctx,args)=>args.length!==1?{ok:false,message:'Usage: .pair country-code-number (one number, digits only).'}:ctx.sessions?ctx.sessions.pair(ctx,args[0]):{ok:false,message:'Pairing is only available on the main bot.'}),
+  {name:'reconnect',description:'Retry saved sessions for disconnected linked accounts',usage:'.reconnect',category:'Owner controls',mainOwnerOnly:true,prefixOnly:true,hidden:true,execute:async(ctx,args)=>{
+    if(args.length)return {ok:false,message:`Usage: ${ctx.prefix||'.'}reconnect`};
+    return ctx.sessions?.reconnect?ctx.sessions.reconnect(ctx):{ok:false,message:'Session recovery is only available on the main bot.'};
+  }},
   cmd('statusview','Toggle automatic viewing of received statuses','.statusview on|off',async(ctx,args)=>{
     if(!onOff(args[0]))return {ok:false,message:'Usage: .statusview on or .statusview off'};
     ctx.db.set('statusView',args[0].toLowerCase()==='on');return {ok:true,message:`Status viewing is ${args[0].toUpperCase()}.`};

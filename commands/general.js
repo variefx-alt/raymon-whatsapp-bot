@@ -1,9 +1,17 @@
 const {sendList}=require('../lib/presentation');
+const {validPrefix,getPrefix,setPrefix}=require('../lib/prefix');
 const cmd = (name, description, usage, execute, extra={}) => ({ name, description, usage, category:'General', execute, ...extra });
 
 module.exports = [
-  cmd('menu','Show the categorized command menu','.menu', async ctx => {const {helpText}=require('../lib/commands');const caption=`╭──〔 ⚡ *RAYMON BOT* 〕\n│ RAYMON BOT — COMMAND MENU\n│ Mode: ${ctx.db.get('mode','private').toUpperCase()}\n│ Prefix: .  •  Uptime: ${formatDuration(process.uptime())}\n╰──────────────\n\n${helpText()}\n\n🔐 Owner • 🛡️ Group admin\nUse .help command for details.\nAI: .ai your question`; if(!ctx.sock?.sendMessage)return {ok:true,message:caption}; return sendList(ctx,caption);}),
+  cmd('menu','Show the categorized command menu','.menu', async ctx => {const {helpText}=require('../lib/commands');const prefix=ctx.prefix||ctx.config?.prefix||'.';const caption=`╭──〔 ⚡ *RAYMON BOT* 〕\n│ RAYMON BOT — COMMAND MENU\n│ Mode: ${ctx.db.get('mode','private').toUpperCase()}\n│ Prefix: ${prefix}  •  Uptime: ${formatDuration(process.uptime())}\n╰──────────────\n\n${helpText('',ctx)}\n\n🔐 Owner • 🛡️ Group admin\nUse ${prefix}help command for details.\nAI: ${prefix}ai your question`; if(!ctx.sock?.sendMessage)return {ok:true,message:caption}; return sendList(ctx,caption);}),
   cmd('help','Show command usage and permission notes','.help [category]', async (ctx,args) => {const {helpText}=require('../lib/commands');return { ok:true, message:`📘 *RAYMON BOT HELP*\n${helpText(args.join(' '),ctx) || 'No commands found in that category.'}` };}),
+  cmd('prefix','Show or change your personal command prefix','.prefix [new prefix]',async(ctx,args)=>{
+    const prefix=getPrefix(ctx.db,ctx.config,ctx.sender,ctx.senderNumber);
+    if(!args.length)return {ok:true,message:`Your current prefix is “${prefix}”. To change it, use ${prefix}prefix !`};
+    if(args.length!==1||!validPrefix(args[0]))return {ok:false,message:`Use ${prefix}prefix followed by 1–3 punctuation characters, such as ! or ?.`};
+    if(!setPrefix(ctx.db,ctx.sender,ctx.senderNumber,args[0]))return {ok:false,message:'I could not identify your WhatsApp account. Try again in a direct chat.'};
+    return {ok:true,message:`Your prefix is now “${args[0]}”. Try ${args[0]}menu. To restore the default, use ${args[0]}prefix .`};
+  },{allowPrivate:true,prefixOnly:true}),
   cmd('ping','Check bot responsiveness','.ping', async () => ({ ok:true, message:'🏓 Pong! RAYMON BOT is responding.' })),
   cmd('uptime','Show bot uptime','.uptime', async ctx => ({ ok:true, message:`⏱️ Uptime: ${formatDuration(process.uptime())}\nMemory: ${Math.round(process.memoryUsage().rss/1024/1024)} MB RSS` })),
   cmd('botinfo','Show bot name, mode and runtime info','.botinfo', async ctx => ({ ok:true, message:`🤖 *${ctx.config.name}*\nWhatsApp connection: ${ctx.connected?'online':'starting'}\nMode: ${ctx.db.get('mode','private').toUpperCase()}\nGemini: ${ctx.ai?.available?'configured':'not configured'}\nNode.js: ${process.version}\nCommands: ${ctx.commandCount}` })),
