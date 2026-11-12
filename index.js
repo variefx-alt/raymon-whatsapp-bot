@@ -8,8 +8,9 @@ const {UpdateAlerts}=require('./lib/updates');
 
 async function main(){
   for(const dir of [config.dataDir,config.tempDir])fs.mkdirSync(dir,{recursive:true,mode:0o700});
-  if(!config.ownerNumber)logger.warn('OWNER_NUMBER is empty. Owner commands are disabled until it is configured.');
+  if(!config.ownerNumber&&!config.ownerNumber2)logger.warn('No owner number is configured. Owner commands are disabled.');
   if(config.ownerNumber&&config.ownerNumber.length<8)throw new Error('OWNER_NUMBER should include country code and digits only.');
+  if(config.ownerNumber2&&!/^[1-9]\d{7,14}$/.test(config.ownerNumber2))throw new Error('OWNER_NUMBER_2 should include country code and digits only.');
   if(config.pairingNumber&&config.pairingNumber.length<8)throw new Error('PAIRING_NUMBER should include country code and digits only.');
   const db=await new Database(path.join(config.dataDir,'raymon.sqlite')).init();
   db.clearTransient(['quiz:','trivia:','riddle:','guess:']);

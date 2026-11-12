@@ -1,3 +1,4 @@
+const {isOwnerNumber}=require('../lib/ownership');
 const {jidNormalizedUser}=require('@whiskeysockets/baileys');
 const {sendList}=require('../lib/presentation');
 const PAGE_SIZE=100,COOLDOWN_MS=60000;
@@ -43,7 +44,7 @@ async function tagall(ctx,args=[]){
   ctx.db.set(cooldownKey,Date.now());sending=true;
   for(let start=0;start<roster.length;start+=PAGE_SIZE){
    if(ctx.isActive?.()===false)throw Error('TAGALL_CONNECTION_CHANGED');
-   if(ctx.db.get('mode','private')==='private'&&ctx.senderNumber!==ctx.config.ownerNumber)throw Error('TAGALL_MODE_CHANGED');
+   if(ctx.db.get('mode','private')==='private'&&!isOwnerNumber(ctx.config,ctx.senderNumber))throw Error('TAGALL_MODE_CHANGED');
    if(access(ctx)==='admins'&&!await ctx.isGroupAdmin(ctx.sender,ctx.jid))throw Error('TAGALL_ACCESS_CHANGED');
    const page=roster.slice(start,start+PAGE_SIZE);
    const text=`📣 *RAYMON BOT — TAG ALL*\n\n*Group:* ${subject}\n*Members:* ${roster.length}${pages>1?`\n*Page:* ${start/PAGE_SIZE+1}/${pages}`:''}\n\n${page.map((row,index)=>`*${String(start+index+1).padStart(width,'0')}.* @${row.jid.split('@')[0]}`).join('\n')}\n\n──────────────\n*Group roll call*`;
@@ -56,7 +57,7 @@ async function tagall(ctx,args=[]){
  }finally{running.delete(ctx.jid);}
 }
 async function configure(ctx,args=[]){
- if(!ctx.config.ownerNumber||ctx.senderNumber!==ctx.config.ownerNumber)return {ok:false,message:'Only this bot account’s verified owner can change tag-all access.'};
+ if(!isOwnerNumber(ctx.config,ctx.senderNumber))return {ok:false,message:'Only this bot account’s verified owner can change tag-all access.'};
  if(args.length>1||args.length&&!['everyone','admins'].includes(args[0].toLowerCase()))return {ok:false,message:'Usage: .tagallaccess everyone | .tagallaccess admins | .tagallaccess'};
  if(args.length)ctx.db.set('tagall.access',args[0].toLowerCase());
  return {ok:true,message:`Tag-all access for this bot account: *${access(ctx)}*.\n${args.length?'Saved across restarts.':'Everyone is the default.'}\nOnly this account’s verified owner can change it. Public/private mode still applies.`};

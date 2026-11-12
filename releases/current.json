@@ -1,23 +1,21 @@
 {
-  "id": "2026-11-10-creative-media-v1",
-  "title": "Voice effects, quote stickers, posters and more",
-  "summary": "Five new creative commands for photos, voice notes, messages and music clips.",
+  "id": "2026-11-12-owner-access-v1",
+  "title": "Linked bot access and WhatsApp contact blocking",
+  "summary": "The main bot can have a second owner, and owners can pause linked bots without disconnecting their WhatsApp sessions.",
   "sections": [
     {
-      "heading": "Reply to a message",
+      "heading": "Owner commands",
       "lines": [
-        ".voicefx trailer | robot | chipmunk remixes up to 45 seconds of a voice note.",
-        ".quotesticker turns quoted text into a chat-bubble sticker.",
-        ".poster matchday Maxwell Dynasty turns a photo into a poster. Styles: matchday, premiere, wanted.",
-        ".caption naija gives three captions for a photo. Styles: clean, funny, cold, naija.",
-        ".songid identifies music in an audio or video clip. Photo captions use Gemini, and song matching uses AudD."
+        "Reply to a user with .ban or .unban, or give their number with the country code. Unban resumes the saved session.",
+        ".say cheese blocks a contact on your own WhatsApp. Reply to their message or add their number.",
+        "Set OWNER_NUMBER_2 on the host to enable a second main owner."
       ]
     },
     {
       "heading": "Update alerts",
       "lines": [
-        "ON by default in personal DMs. Use .updatealerts off to opt out, or .updates to read this notice.",
-        "If you changed your prefix, use it in place of the dot."
+        "ON by default in personal DMs. Use .updatealerts off to opt out or .updates to read this notice.",
+        "Use your own command prefix if you changed it."
       ]
     }
   ]

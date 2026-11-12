@@ -7,6 +7,7 @@ module.exports = Object.freeze({
   name: 'RAYMON BOT',
   prefix: '.',
   ownerNumber: digits(process.env.OWNER_NUMBER),
+  ownerNumber2: String(process.env.OWNER_NUMBER_2||'').trim().replace(/^\+/,''),
   pairingNumber: digits(process.env.PAIRING_NUMBER),
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',

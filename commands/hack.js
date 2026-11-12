@@ -1,3 +1,4 @@
+const {isOwnerNumber}=require('../lib/ownership');
 // Scripted entertainment only: this module performs no scanning or account access.
 const {setTimeout: delay}=require('node:timers/promises');
 const LINES=Object.freeze([
@@ -115,7 +116,7 @@ class HackSequence {
     const current=this.active.get(ctx.jid);
     if(action==='stop'){
       if(!current)return {ok:true,message:'No active sequence in this chat.'};
-      const owner=ctx.senderNumber===ctx.config.ownerNumber;
+      const owner=isOwnerNumber(ctx.config,ctx.senderNumber);
       if(ctx.sender!==current.sender&&!owner&&!(ctx.isGroup&&await ctx.isGroupAdmin(ctx.sender,ctx.jid)))return {ok:false,message:'Only the starter, bot owner, or a group admin can stop this sequence.'};
       current.controller.abort();
       await current.done;
@@ -137,7 +138,7 @@ class HackSequence {
     try{
       for(let i=0;i<LINES.length;i++){
         if(i)await this.wait(this.interval,undefined,{signal:state.controller.signal});
-        if(state.controller.signal.aborted||ctx.isActive?.()===false||ctx.db.get('mode','private')==='private'&&ctx.senderNumber!==ctx.config.ownerNumber)return;
+        if(state.controller.signal.aborted||ctx.isActive?.()===false||ctx.db.get('mode','private')==='private'&&!isOwnerNumber(ctx.config,ctx.senderNumber))return;
         await ctx.sock.sendMessage(ctx.jid,{text:LINES[i]});
       }
     }catch(error){
