@@ -42,7 +42,7 @@ test('help retains descriptions and permission notes',()=>{assert.match(helpText
 test('category lists show only command names and honor the active prefix',()=>{
  const media=[...commandMap.values()].filter(command=>command.category==='Media tools'&&!command.hidden);
  assert.deepEqual(helpText('Media tools',{prefix:'!'}).split('\n'),
-  ['*MEDIA TOOLS*',...media.map(command=>'!'+command.name)]);
+  ['╭────〈 *MEDIA TOOLS* 〉',...media.map(command=>'│ !'+command.name),'╰────────────────●']);
  assert.match(helpText('!savestatus',{prefix:'!'}),/Usage: !savestatus/);
  assert.match(helpText('!savestatus',{prefix:'!'}),/Save an image\/video status/);
 });

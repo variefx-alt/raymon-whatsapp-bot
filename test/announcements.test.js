@@ -109,7 +109,7 @@ test('complete menu and help each arrive as exactly one media caption, including
  for(const name of ['menu','help']){
   f.sent.length=0;const result=await executeCommand(ctx,name,[]);assert.equal(result.sent,true);
   const responses=f.sent.filter(m=>!m.react);assert.equal(responses.length,1);
-  const body=responses[0];assert.ok(body.caption.includes('\n.delete\n'));assert.doesNotMatch(body.caption,/reply to message|[┌┐└┘]/);
+  const body=responses[0];assert.ok(body.caption.includes('\n│ .delete\n'));assert.doesNotMatch(body.caption,/reply to message|[┌┐└┘]/);
   assert.ok(body.caption.includes('.menu'));assert.ok(!body.text);
   const encoded=await generateWAMessageContent(body,options);
   assert.equal((encoded.imageMessage||encoded.videoMessage).caption,body.caption);
