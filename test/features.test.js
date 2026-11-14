@@ -38,21 +38,13 @@ test('failed status delivery is not marked processed',async()=>{
  await bot.handleStatus({key:{remoteJid:'status@broadcast',id:'bad',participant:'222@s.whatsapp.net'},message:{imageMessage:{}}},sock);
  assert.equal(database.wasStatusProcessed('bad:222@s.whatsapp.net'),false);assert.equal(database.stat('status.failures'),1);
 });
-test('help retains descriptions and permission notes',()=>{assert.match(helpText('kick'),/Group[\s\S]*admin/);assert.match(helpText('Media tools'),/\.vv/);});
-test('menu boxes have a consistent closed border and wrap long content',()=>{
- const {listBox,columns}=require('../lib/list-box');
- const text=helpText('',{prefix:'!'});
- const headings=[...new Set([...commandMap.values()].filter(command=>!command.hidden).map(command=>command.category))];
- assert.equal(text.split('\n').filter(line=>line.startsWith('┌')).length,headings.length);
- assert.match(text,/│ ╞ ● !menu/);
- assert.match(text,/│ ╞ ● Show the categorized/);
- const wrapped=listBox('Media',['.savestatus','A long description that must wrap inside the box','界'.repeat(30)]);
- for(const line of (text+'\n'+wrapped).split('\n').filter(line=>/^[┌│└]/.test(line))){
-  assert.equal(columns(line),30,line);
-  assert.equal(line.at(-1),{'┌':'┐','│':'│','└':'┘'}[line[0]]);
- }
- assert.match(wrapped,/│ ╞ ● A long description/);
- assert.match(wrapped,/│ ╞ ● that must wrap inside/);
+test('help retains descriptions and permission notes',()=>{assert.match(helpText('kick'),/Group admin/);assert.match(helpText('Media tools'),/\.vv/);});
+test('category lists show only command names and honor the active prefix',()=>{
+ const media=[...commandMap.values()].filter(command=>command.category==='Media tools'&&!command.hidden);
+ assert.deepEqual(helpText('Media tools',{prefix:'!'}).split('\n'),
+  ['*MEDIA TOOLS*',...media.map(command=>'!'+command.name)]);
+ assert.match(helpText('!savestatus',{prefix:'!'}),/Usage: !savestatus/);
+ assert.match(helpText('!savestatus',{prefix:'!'}),/Save an image\/video status/);
 });
 test('menu sends the supplied image with the menu as its caption',async()=>{
  let sent;await commandMap.get('menu').execute({db:db(),config:{},jid:'self',message:{},sock:{sendMessage:async(...args)=>{if(!sent)sent=args;}}});
