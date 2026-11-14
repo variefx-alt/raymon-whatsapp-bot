@@ -33,7 +33,7 @@ test('owner can change and persist mode across a database reopen',async t=>{
 });
 
 test('menu and categorized help execute without import-cycle failures',async t=>{
-  const db=await dbFixture(t);const ctx=context(db);const menu=await executeCommand(ctx,'menu',[]);assert.equal(menu.ok,true);assert.match(menu.message,/RAYMON BOT — COMMAND MENU/);assert.match(menu.message,/Owner controls/);
+  const db=await dbFixture(t);const ctx=context(db);const menu=await executeCommand(ctx,'menu',[]);assert.equal(menu.ok,true);assert.match(menu.message,/RAYMON BOT — COMMAND MENU/);assert.match(menu.message,/OWNER CONTROLS/);
   const help=await executeCommand(ctx,'help',['AI']);assert.equal(help.ok,true);assert.match(help.message,/\.ai your question/);
 });
 test('prefix is personal, persists after restart, and is used by the incoming command path',async t=>{

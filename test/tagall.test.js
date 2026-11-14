@@ -12,10 +12,10 @@ function fixture(db=memory()){
  return {ctx,db,sent,warnings,owner,member,asOwner};
 }
 test('tagall is registered for all members by default and lists every member once with real mentions',async()=>{
- const f=fixture();assert.equal(commandMap.get('tagall').adminOnly,undefined);assert.match(helpText('tagall'),/Everyone in public mode/);assert.match(helpText('tagallaccess'),/Owner/);
+ const f=fixture();assert.equal(commandMap.get('tagall').adminOnly,undefined);assert.match(helpText('tagall'),/Everyone[\s\S]*in public mode/);assert.match(helpText('tagallaccess'),/Owner/);
  const result=await executeCommand(f.ctx,'tagall');assert.equal(result.sent,true);const output=f.sent.filter(m=>m.caption);
- assert.equal(output.length,1);assert.match(output[0].caption,/RAYMON BOT — TAG ALL/);assert.match(output[0].caption,/Study Group/);assert.match(output[0].caption,/Members:\* 3/);
- assert.deepEqual(output[0].mentions,[f.member+'@s.whatsapp.net',f.owner+'@s.whatsapp.net','12345678901@lid']);assert.match(output[0].caption,/\*01\.\*/);assert.match(output[0].caption,/\*03\.\*/);
+ assert.equal(output.length,1);assert.match(output[0].caption,/RAYMON BOT — TAG ALL/);assert.match(output[0].caption,/Study Group/);assert.match(output[0].caption,/Members: 3/);
+ assert.deepEqual(output[0].mentions,[f.member+'@s.whatsapp.net',f.owner+'@s.whatsapp.net','12345678901@lid']);assert.match(output[0].caption,/01\. @/);assert.match(output[0].caption,/03\. @/);
  assert.ok(f.sent.every(m=>m.jid==='test@g.us'));assert.ok(output[0].image.url.endsWith('menu-still.jpg'));assert.match(f.sent[0].react.text,/⚡/);
 });
 test('only the verified account owner can configure access, even if another user is a group admin',async()=>{
@@ -42,7 +42,7 @@ test('phone/LID aliases deduplicate complete membership, including bridged recor
 test('large groups are completely paginated with continuous numbering and no duplicated mentions',async()=>{
  const f=fixture(),ids=Array.from({length:205},(_,i)=>String(33333000000+i)+'@s.whatsapp.net');ids[0]=f.member+'@s.whatsapp.net';
  f.ctx.sock.groupMetadata=async()=>({subject:'Large *group*\nroll call',participants:ids.map(id=>({id}))});const result=await executeCommand(f.ctx,'tagall');assert.equal(result.sent,true);
- const pages=f.sent.filter(m=>m.caption);assert.equal(pages.length,3);assert.deepEqual(pages.flatMap(p=>p.mentions),ids);assert.ok(pages.every(p=>p.mentions.length<=100));assert.match(pages[0].caption,/Page:\* 1\/3/);assert.match(pages[2].caption,/\*205\.\*/);assert.match(pages[1].video.url,/menu-animation.mp4/);assert.equal(pages[1].gifPlayback,true);assert.equal(pages[0].caption.includes('Large *group*'),false);
+ const pages=f.sent.filter(m=>m.caption);assert.equal(pages.length,3);assert.deepEqual(pages.flatMap(p=>p.mentions),ids);assert.ok(pages.every(p=>p.mentions.length<=100));assert.match(pages[0].caption,/Page: 1\/3/);assert.match(pages[2].caption,/205\. @/);assert.match(pages[1].video.url,/menu-animation.mp4/);assert.equal(pages[1].gifPlayback,true);assert.equal(pages[0].caption.includes('Large *group*'),false);
 });
 test('metadata errors, incomplete lists and non-members do not send a partial or unauthorized mention',async()=>{
  for(const kind of ['error','incomplete','nonmember']){

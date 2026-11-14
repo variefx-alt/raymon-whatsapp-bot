@@ -43,7 +43,7 @@ for(const type of TYPES)test(`linked and ordinary participants join the same ${t
  const answer=f.message(1,String(g.answer),{quote:first,lid:true});await f.deliver(answer,[1,0]);await f.deliver(answer,[0,1]);
  assert.equal(g.turn,1);assert.equal(host.db.scoreFor(f.numbers[1]+'@s.whatsapp.net').points,1);assert.equal(f.bots[1].db.scoreFor(f.numbers[1]+'@s.whatsapp.net'),null);
  await f.deliver(f.message(2,String(g.answer),{quote:g.questionId}));assert.equal(host.games.count(),0);
- assert.equal(f.sent.filter(m=>m.text?.includes(`${type.toUpperCase()} results`)).length,1);
+ assert.equal(f.sent.filter(m=>m.text?.includes(`${type.toUpperCase()} RESULTS`)).length,1);
  const finished=f.sent.length;await f.deliver(f.message(1,String(g.answer),{quote:first}),[1,0]);assert.equal(f.sent.length,finished);
 });
 test('a child-hosted game accepts the main owner, but main ownership grants no child game control',async t=>{
