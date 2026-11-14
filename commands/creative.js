@@ -1,3 +1,4 @@
+const {listBox}=require('../lib/list-box');
 const fs = require('node:fs/promises');
 const sharp = require('sharp');
 
@@ -172,7 +173,7 @@ module.exports = function creativeCommands({ quotedMedia, getBuffer, ffmpeg, tem
         let captions;
         try { captions = await ctx.ai.captionImage(image, style); }
         catch { return fail('Gemini could not generate captions for this photo. Try again in a moment.'); }
-        return { ok: true, message: captions.map((line, index) => (index + 1) + '. ' + line).join('\n') };
+        return { ok: true, message: listBox('Caption ideas',captions.map((line,index)=>`${index+1}. ${line}`)) };
       });
     }),
     cmd('songid', 'Identify a song from a replied audio or video clip', '.songid (reply to audio/video)', async (ctx, args) => {
