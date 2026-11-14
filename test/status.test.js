@@ -100,6 +100,6 @@ test('heart controls use verified-owner permissions and persist per-account sett
  assert.equal((await commandMap.get('setemoji').execute(ctx,['fixed','🔥'])).ok,true);assert.equal(db.get('statusReactionStyle'),'emoji');
  await executeCommand(ctx,'statuslike',['on']);db.close();db=await new Database(file).init();ctx.db=db;
  assert.equal(db.get('statusReactionStyle'),'heart');assert.equal(db.get('statusReact'),true);assert.equal(db.get('statusEmoji'),'🔥');
- const result=await executeCommand(ctx,'statusstats');assert.match(result.message,/Server acceptance does[\s\S]*not confirm a visible[\s\S]*native like/);
+ const result=await executeCommand(ctx,'statusstats');assert.match(result.message,/does not confirm a visible native like/);
  await executeCommand(ctx,'statuslike',['off']);assert.equal(db.get('statusReact'),false);assert.equal(db.get('statusView'),true);
 });

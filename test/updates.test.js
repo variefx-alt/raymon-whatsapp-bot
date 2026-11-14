@@ -41,7 +41,7 @@ test('each user changes only their own preference and opting out cancels queued 
  f.service.register(f.ctx('33333333333'));await f.service.run();assert.equal(f.sent.length,1);assert.equal(f.sent[0].jid,'33333333333@s.whatsapp.net');
  const latest=await executeCommand(f.ctx(),'updates');assert.equal(latest.ok,true);assert.equal(latest.sent,true);assert.equal(f.sent[1].caption,renderRelease());
  await executeCommand(f.ctx(),'updatealerts',['on']);await f.service.run();assert.equal(f.sent.length,3);assert.equal(f.sent[2].jid,'22222222222@s.whatsapp.net');
- assert.match(helpText('updatealerts'),/including private[\s\S]*mode/);
+ assert.match(helpText('updatealerts'),/including private mode/);
 });
 test('release history and opt-out survive database reopen; a new release respects old choices',async t=>{
  const f=await fixture(t);f.service.settings(f.ctx(),false);f.service.register(f.ctx('33333333333'));await f.service.run();await f.service.stop();

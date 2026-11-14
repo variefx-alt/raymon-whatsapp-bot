@@ -1,4 +1,3 @@
-const {listBox}=require('../lib/list-box');
 const {sendList}=require('../lib/presentation');
 const {validPrefix,getPrefix,setPrefix}=require('../lib/prefix');
 const cmd = (name, description, usage, execute, extra={}) => ({ name, description, usage, category:'General', execute, ...extra });
@@ -9,23 +8,15 @@ module.exports = [
     const prefix=ctx.prefix||ctx.config?.prefix||'.';
     const caption=[
       '*RAYMON BOT — COMMAND MENU*',
-      listBox('Command menu',[
-        `Mode: ${ctx.db.get('mode','private').toUpperCase()}`,
-        `Prefix: ${prefix}`,
-        `Uptime: ${formatDuration(process.uptime())}`,
-        `Use ${prefix}help <command>`,
-        'Owner and admin access',
-        'is shown in command help.'
-      ]),
-      helpText('',{...ctx,prefix})
+      helpText('',{...ctx,prefix}),
+      `Use ${prefix}help <command> for details.`
     ].join('\n\n');
-    if(!ctx.sock?.sendMessage)return {ok:true,boxed:true,message:caption};
+    if(!ctx.sock?.sendMessage)return {ok:true,message:caption};
     return sendList(ctx,caption);
   }),
-  cmd('help','Show command usage and permission notes','.help [category]', async (ctx,args) => {
+  cmd('help','Show command usage and permission notes','.help [command or category]', async (ctx,args) => {
     const {helpText}=require('../lib/commands');
-    const text=helpText(args.join(' '),ctx);
-    return {ok:true,boxed:true,message:`*RAYMON BOT HELP*\n\n${text||listBox('Help',['No commands found in that category.'])}`};
+    return {ok:true,message:`*RAYMON BOT HELP*\n\n${helpText(args.join(' '),ctx)||'No commands found in that category.'}`};
   }),
   cmd('prefix','Show or change your personal command prefix','.prefix [new prefix]',async(ctx,args)=>{
     const prefix=getPrefix(ctx.db,ctx.config,ctx.sender,ctx.senderNumber);

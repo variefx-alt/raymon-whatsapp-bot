@@ -59,7 +59,7 @@ test('caption sends a resized JPEG to Gemini and returns three suggestions', asy
       return { text: JSON.stringify(['No wahala.', 'We dey outside.', 'Na so.']) };
     }
   } });
-  assert.match((await execute('caption', ['naija'])).message, /1\. No wahala\.[\s\S]*2\. We dey outside\.[\s\S]*3\. Na so\./);
+  assert.equal((await execute('caption', ['naija'])).message, '1. No wahala.\n2. We dey outside.\n3. Na so.');
   const parts = request.contents[0].parts;
   assert.match(parts[0].text, /Nigerian Pidgin/);
   const image = await sharp(Buffer.from(parts[1].inlineData.data, 'base64')).metadata();
