@@ -38,7 +38,7 @@ test('wrong-player and stale replies are silent; valid answer advances exactly o
  await Promise.all([f.quote('22222222222',answer,first),f.quote('22222222222',answer,first)]);
  assert.equal(g.turn,1);assert.equal(f.points.get('22222222222@s.whatsapp.net'),1);assert.match(f.sent.at(-1).text,/@33333333333/);
  const after=f.sent.length;await f.quote('22222222222',g.answer,first);assert.equal(f.sent.length,after);
- await f.quote('33333333333','definitely wrong');assert.equal(f.engine.count(),0);assert.equal(f.wins.get('22222222222@s.whatsapp.net'),1);assert.match(f.sent.at(-1).text,/results/);
+ await f.quote('33333333333','definitely wrong');assert.equal(f.engine.count(),0);assert.equal(f.wins.get('22222222222@s.whatsapp.net'),1);assert.match(f.sent.at(-1).text,/RESULTS/);
  await f.quote('22222222222',answer,first);assert.equal(f.engine.count(),0);
 });
 test('timeout reveals the answer and moves to next player, then next round',async t=>{

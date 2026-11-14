@@ -1,3 +1,4 @@
+const {listBox}=require('../lib/list-box');
 const {isOwnerNumber}=require('../lib/ownership');
 const {jidNormalizedUser}=require('@whiskeysockets/baileys');
 const {sendList}=require('../lib/presentation');
@@ -47,7 +48,10 @@ async function tagall(ctx,args=[]){
    if(ctx.db.get('mode','private')==='private'&&!isOwnerNumber(ctx.config,ctx.senderNumber))throw Error('TAGALL_MODE_CHANGED');
    if(access(ctx)==='admins'&&!await ctx.isGroupAdmin(ctx.sender,ctx.jid))throw Error('TAGALL_ACCESS_CHANGED');
    const page=roster.slice(start,start+PAGE_SIZE);
-   const text=`📣 *RAYMON BOT — TAG ALL*\n\n*Group:* ${subject}\n*Members:* ${roster.length}${pages>1?`\n*Page:* ${start/PAGE_SIZE+1}/${pages}`:''}\n\n${page.map((row,index)=>`*${String(start+index+1).padStart(width,'0')}.* @${row.jid.split('@')[0]}`).join('\n')}\n\n──────────────\n*Group roll call*`;
+   const items=[`Group: ${subject}`,`Members: ${roster.length}`];
+   if(pages>1)items.push(`Page: ${start/PAGE_SIZE+1}/${pages}`);
+   const numbers=page.map((row,index)=>`${String(start+index+1).padStart(width,'0')}. @${row.jid.split('@')[0]}`);
+   const text='*RAYMON BOT — TAG ALL*\n\n'+listBox('Group roll call',[...items,...numbers]);
    await sendList(ctx,text,{mentions:page.map(row=>row.jid)});
   }
   return {ok:true,sent:true};

@@ -1,3 +1,4 @@
+const {listBox}=require('../lib/list-box');
 const fs=require('node:fs');
 const {downloadVerifiedMedia,safeMediaCode}=require('../lib/media-download');
 const path=require('node:path');
@@ -96,7 +97,23 @@ module.exports=[
     if(!ctx.isOwner)return {ok:false,message:'Only the verified owner can save statuses.'};const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply directly to a photo or video status with .savestatus. WhatsApp must provide the quoted media to the bot.'};
     let b;try{b=await getBuffer(media,ctx.config.maxMediaBytes);}catch(error){return {ok:false,message:`Status download failed (${safeMediaCode(error)}).`};}const ext=media.type==='image'?'jpg':'mp4',file=await temp(ctx,ext);try{fs.writeFileSync(file,b,{mode:0o600});const target=`${ctx.senderNumber||ctx.config.ownerNumber}@s.whatsapp.net`;await ctx.sock.sendMessage(target,media.type==='image'?{image:{url:file},caption:'Saved status photo'}:{video:{url:file},caption:'Saved status video'},{messageId:undefined});return {ok:true,message:'📤 Status media submitted to your private chat; visible delivery is not confirmed.',sentToOwner:true};}finally{fs.rmSync(file,{force:true});}
   },{ownerOnly:true}),
-  cmd('status','List status features and privacy limits','.status',async()=>({ok:true,message:'📸 *Status tools*\n• .statusview on|off — auto views\n• .statuslike on|off — fixed-heart reactions\n• .statusstats — delivery diagnostics\n• .statusreact on|off — automatic reactions to new statuses\n• .savestatus — reply to a photo/video status where WhatsApp includes the quoted media\n\nI cannot retrieve hidden/expired statuses or bypass WhatsApp privacy settings. Status media is temporary and removed after delivery.'})),
+  cmd('status','List status features and privacy limits','.status',async ctx=>{
+    const prefix=ctx.prefix||'.';
+    return {ok:true,boxed:true,message:[
+      listBox('Status tools',[
+        `${prefix}statusview on|off`, 'Toggle automatic views',
+        `${prefix}statuslike on|off`, 'Toggle fixed-heart reactions',
+        `${prefix}statusstats`, 'Show delivery diagnostics',
+        `${prefix}statusreact on|off`, 'Toggle automatic reactions',
+        `${prefix}savestatus`, 'Reply to a photo or video status to save it'
+      ]),
+      listBox('Privacy limits',[
+        'Only quoted media provided by WhatsApp can be saved.',
+        'Hidden or expired statuses are unavailable.',
+        'Temporary status media is removed after delivery.'
+      ])
+    ].join('\n\n')};
+  }),
   cmd('gif','Search a GIF by phrase (requires GIPHY_API_KEY)','.gif search terms',async(ctx,args)=>{if(!ctx.config.giphyApiKey)return {ok:false,message:'GIF search needs optional GIPHY_API_KEY.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .gif search terms'};const url=new URL('https://api.giphy.com/v1/gifs/search');url.search=new URLSearchParams({api_key:ctx.config.giphyApiKey,q,limit:'1',rating:'pg'});const r=await fetch(url);if(!r.ok)throw new Error('GIF provider request failed');const data=await r.json();const gif=data.data?.[0]?.images?.original?.mp4;if(!gif)return {ok:true,message:'No GIF result found.'};await ctx.sock.sendMessage(ctx.jid,{video:{url:gif},gifPlayback:true,caption:`GIF: ${q}`},{quoted:ctx.message});return {ok:true,sent:true};}),
   cmd('movie','Find movie details from TMDB (metadata only)','.movie title',async(ctx,args)=>{if(!ctx.config.tmdbApiKey)return {ok:false,message:'Movie search needs optional TMDB_API_KEY. TMDB provides metadata, not movie downloads.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .movie movie title'};const u=new URL('https://api.themoviedb.org/3/search/movie');u.search=new URLSearchParams({api_key:ctx.config.tmdbApiKey,query:q});const r=await fetch(u);if(!r.ok)throw new Error('TMDB request failed');const d=await r.json(),m=d.results?.[0];return {ok:true,message:m?`🎬 *${m.title}* (${(m.release_date||'').slice(0,4)||'year unknown'})\n⭐ ${m.vote_average||'—'}/10\n${m.overview||'No overview available.'}\n\nTMDB supplies movie information, not downloadable movie files.`:'No movie result found.'};}),
   cmd('music','Search for a song/artist using Genius (metadata/page links only)','.music song or artist',async(ctx,args)=>{if(!ctx.config.geniusToken)return {ok:false,message:'Music search needs optional GENIUS_ACCESS_TOKEN. This finds song pages; it does not download music.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .music song or artist'};const r=await fetch(`https://api.genius.com/search?q=${encodeURIComponent(q)}`,{headers:{Authorization:`Bearer ${ctx.config.geniusToken}`}});if(!r.ok)throw new Error('Genius request failed');const d=await r.json(),h=d.response?.hits?.[0]?.result;return {ok:true,message:h?`🎵 *${h.title}* — ${h.primary_artist.name}\n${h.url}\n\nThis is a song information page, not an MP3 download.`:'No song page found.'};}),
