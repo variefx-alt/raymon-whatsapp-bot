@@ -70,6 +70,36 @@ test('failed list sends do not advance rotation; private dashboard target and me
  await sendList(ctx,'Private list',{target:'11111111111@s.whatsapp.net',mentions:['22222222222@s.whatsapp.net']});
  assert.equal(f.sent[0].jid,'11111111111@s.whatsapp.net');assert.equal(f.sent[0].options.quoted,undefined);assert.deepEqual(f.sent[0].mentions,['22222222222@s.whatsapp.net']);
 });
+test('list replies encode the configured WhatsApp channel on image, GIF and text messages',async t=>{
+ const f=await fixture(t),ctx=f.ctx();
+ const {generateWAMessageContent}=require('@whiskeysockets/baileys');
+ const channelUrl='https://whatsapp.com/channel/0029VbAgWFtJf05e9WdnO71D';
+ const mentions=['22222222222@s.whatsapp.net'];
+ let lookups=0;
+ ctx.config={...ctx.config,channelUrl};
+ ctx.sock.newsletterMetadata=async(type,invite)=>{
+  assert.deepEqual([type,invite],['invite','0029VbAgWFtJf05e9WdnO71D']);
+  lookups++;
+  return {id:'120363123456789012@newsletter',thread_metadata:{name:{text:'Raymon Channel'}}};
+ };
+ await sendList(ctx,'Image list',{mentions});
+ await sendList(ctx,'Animated list',{mentions});
+ await sendList(ctx,'Text list',{mentions,artwork:false});
+ assert.equal(lookups,1);
+ const options={upload:async()=>({mediaUrl:'https://example.invalid/mock-media',directPath:'/mock-media'})};
+ for(const [index,key] of ['imageMessage','videoMessage','extendedTextMessage'].entries()){
+  const {jid,options:sendOptions,...body}=f.sent[index];
+  const message=await generateWAMessageContent(body,options);
+  assert.deepEqual(message[key].contextInfo.mentionedJid,mentions);
+  assert.equal(message[key].contextInfo.isForwarded,true);
+  assert.equal(message[key].contextInfo.forwardedNewsletterMessageInfo.newsletterJid,'120363123456789012@newsletter');
+ }
+ ctx.config={...ctx.config,channelUrl:'https://whatsapp.com/channel/unavailable'};
+ ctx.sock.newsletterMetadata=async()=>{throw Error('Metadata unavailable');};
+ await sendList(ctx,'Still available');
+ assert.equal(f.sent.at(-1).caption,'Still available');
+ assert.equal(f.sent.at(-1).contextInfo,undefined);
+});
 test('announcement and list media are distinct, bundled and renderable without FFmpeg on the host',()=>{
  for(const file of Object.values(assets))assert.ok(fs.statSync(file).size>1000);
  assert.notEqual(assets.announcement,assets.still);assert.match(assets.animation,/\.mp4$/);

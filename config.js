@@ -6,6 +6,7 @@ const digits = (value) => String(value || '').replace(/\D/g, '');
 module.exports = Object.freeze({
   name: 'RAYMON BOT',
   prefix: '.',
+  channelUrl: process.env.WHATSAPP_CHANNEL_URL ?? 'https://whatsapp.com/channel/0029VbAgWFtJf05e9WdnO71D',
   ownerNumber: digits(process.env.OWNER_NUMBER),
   ownerNumber2: String(process.env.OWNER_NUMBER_2||'').trim().replace(/^\+/,''),
   pairingNumber: digits(process.env.PAIRING_NUMBER),
