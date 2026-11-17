@@ -82,3 +82,31 @@ test('vv dispatcher metadata never replaces the download function',async()=>{
  const result=await executeCommand(ctx,'vv',[]);
  assert.equal(result.ok,false);assert.match(result.message,/MEDIA_LOCATION_MISSING/);assert.doesNotMatch(result.message,/MEDIA_TYPE_ERROR/);
 });
+
+test('vv dm retrieves recent self-sent private media only from Message Yourself',async()=>{
+ const {RaymonBot}=require('../lib/bot');
+ const {forwardAvailableMedia}=require('../commands/media').mediaHelpers;
+ const bot={config:{ownerNumber:'111'},db:db()};
+ const self='111@s.whatsapp.net',peer='222@s.whatsapp.net',sent=[];
+ const media={mediaKey:Buffer.from('key'),directPath:'/available',viewOnce:true};
+ const now=Date.now();
+ const remember=(key,stamp=now)=>RaymonBot.prototype.rememberOwnViewOnce.call(bot,{
+  key:{id:'media',remoteJid:peer,fromMe:true,...key},messageTimestamp:Math.floor(stamp/1000),message:{imageMessage:media}
+ },'111');
+ try{
+  remember({fromMe:false});
+  remember({remoteJid:'group@g.us'});
+  remember({},now-5*60_000);
+  assert.equal(bot.lastOwnViewOnce,undefined);
+  remember({});
+  const ctx={config:bot.config,db:bot.db,isOwner:true,sender:self,botJid:self,jid:self,
+   message:{key:{fromMe:true}},recentOwnViewOnce:()=>bot.lastOwnViewOnce?.media,
+   sock:{sendMessage:async(target,payload)=>sent.push({target,payload})}};
+  const download=async item=>{assert.equal(item.message,media);return Buffer.from('image');};
+  assert.equal((await forwardAvailableMedia({...ctx,jid:peer},['dm'],download)).ok,false);
+  assert.equal((await forwardAvailableMedia({...ctx,message:{key:{fromMe:false}}},['dm'],download)).ok,false);
+  assert.equal((await forwardAvailableMedia(ctx,['dm'],download)).ok,true);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].target,self);
+ }finally{clearTimeout(bot.ownViewOnceTimer);}
+});

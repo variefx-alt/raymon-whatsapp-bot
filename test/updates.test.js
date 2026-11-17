@@ -19,6 +19,8 @@ test('the current release notice includes its title, summary, update controls an
  const text=renderRelease();assert.match(text,/ON by default/);assert.ok(text.includes(current.title));assert.ok(text.includes(current.summary));assert.match(text,/\.updatealerts off/);assert.match(text,/\.updates/);assert.match(text,/personal DMs/);assert.ok(text.length<=4000);
  for(const command of ['updates','updatealerts'])assert.ok(commandMap.has(command));
  assert.throws(()=>renderRelease({...current,id:'invalid release id'}));assert.throws(()=>renderRelease({...current,summary:'x'.repeat(5000)}));
+ const filtered=renderRelease({...current,sections:[...current.sections,{heading:'Host setup',audience:'internal',lines:['OWNER_NUMBER_2']} ]});
+ assert.doesNotMatch(filtered,/Host setup|OWNER_NUMBER_2/);
 });
 test('known owners are registered automatically and receive one private notice per release',async t=>{
  const f=await fixture(t);f.service.connected(f.main);assert.equal(f.service.store.users()[0].enabled,true);
