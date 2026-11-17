@@ -1,14 +1,13 @@
 {
-  "id": "2026-11-12-owner-access-v1",
-  "title": "Linked bot access and WhatsApp contact blocking",
-  "summary": "The main bot can have a second owner, and owners can pause linked bots without disconnecting their WhatsApp sessions.",
+  "id": "2026-11-17-private-media-v1",
+  "title": "Retrieve your recent private media",
+  "summary": "Use .vv dm in your WhatsApp Message Yourself chat to retrieve the latest view-once photo, video, or voice note you sent in a private chat within the last five minutes.",
   "sections": [
     {
-      "heading": "Owner commands",
+      "heading": "Private media",
       "lines": [
-        "Reply to a user with .ban or .unban, or give their number with the country code. Unban resumes the saved session.",
-        ".say cheese blocks a contact on your own WhatsApp. Reply to their message or add their number.",
-        "Set OWNER_NUMBER_2 on the host to enable a second main owner."
+        "WhatsApp must still make the media available to the bot.",
+        "Reply directly to available media with .vv to use the existing reply flow."
       ]
     },
     {
