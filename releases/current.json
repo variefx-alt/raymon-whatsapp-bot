@@ -1,13 +1,13 @@
 {
   "id": "2026-11-17-private-media-v1",
-  "title": "Retrieve your recent private media",
-  "summary": "Use .vv dm in your WhatsApp Message Yourself chat to retrieve the latest view-once photo, video, or voice note you sent in a private chat within the last five minutes.",
+  "title": "Use .vv by replying to media",
+  "summary": "Reply directly to an available photo, video, or voice note with .vv to send it to your own private chat.",
   "sections": [
     {
       "heading": "Private media",
       "lines": [
         "WhatsApp must still make the media available to the bot.",
-        "Reply directly to available media with .vv to use the existing reply flow."
+        "Use the command prefix configured for your bot."
       ]
     },
     {
