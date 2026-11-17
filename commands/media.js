@@ -40,7 +40,8 @@ async function identifySong(token,bytes,mimetype){
   return {ok:true,message:`🎵 *${song.title}* — ${song.artist}${song.album?`\nAlbum: ${song.album}`:''}${song.song_link?`\n${song.song_link}`:''}`};
 }
 
-function availableMedia(m,viewOnceOnly=false){
+function availableQuotedMedia(ctx){
+  let m=ctx.quoted?.message||ctx.quotedMessage;
   let viewOnce=false;
   for(let depth=0;m&&depth<8;depth++){
     const wrapped=m.viewOnceMessage?.message||m.viewOnceMessageV2?.message||m.viewOnceMessageV2Extension?.message;
@@ -49,26 +50,16 @@ function availableMedia(m,viewOnceOnly=false){
     if(inner){m=inner;continue;}
     const type=m.imageMessage?'image':m.videoMessage?'video':m.audioMessage&&(viewOnce||m.audioMessage.ptt||m.audioMessage.viewOnce)?'audio':null;
     if(!type)return null;
-    const message=m[type+'Message'];
-    if(!viewOnceOnly||viewOnce||message.viewOnce)return {type,message};
-    return null;
+    return {type,message:m[type+'Message']};
   }
   return null;
-}
-function availableQuotedMedia(ctx){
-  return availableMedia(ctx.quoted?.message||ctx.quotedMessage);
 }
 async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
   const target=ctx.sender?jidNormalizedUser(ctx.sender):'';
   if(!target||!/@(s\.whatsapp\.net|lid)$/.test(target))return {ok:false,message:'I could not identify your private WhatsApp chat.'};
   if(!ctx.db.get('feature.vv',true))return {ok:false,message:'.vv is disabled. Use .enable .vv to turn it on.'};
-  const latest=args.length===1&&args[0].toLowerCase()==='dm';
-  if(args.length&&!latest)return {ok:false,message:'Reply to media with .vv, or use .vv dm in Message Yourself.'};
-  if(latest&&(!ctx.isOwner||!ctx.message?.key?.fromMe||
-    ![ctx.botJid,ctx.botLid].filter(Boolean).map(jidNormalizedUser).includes(jidNormalizedUser(ctx.jid||''))))
-    return {ok:false,message:'Use .vv dm in your WhatsApp Message Yourself chat.'};
-  const media=latest?ctx.recentOwnViewOnce?.():availableQuotedMedia(ctx);
-  if(latest&&!media)return {ok:false,message:'No view-once media you sent in a private chat is available from the last five minutes.'};
+  if(args.length)return {ok:false,message:'Reply to media with .vv. It is sent only to your own DM.'};
+  const media=availableQuotedMedia(ctx);
   if(!media||!media.message.mediaKey||(!media.message.directPath&&!media.message.url))return {ok:false,message:'Reply to an available photo, video or voice note with .vv. WhatsApp has not supplied downloadable media here; expired or unavailable media cannot be recovered.'};
   let data;
   try{data=await download(media,ctx.config.maxMediaBytes);}catch(error){
@@ -91,7 +82,7 @@ async function forwardAvailableMedia(ctx,args=[],download=getBuffer){
 
 module.exports=[
   ...require('./creative')({quotedMedia,getBuffer,ffmpeg,temp,identifySong}),
-  cmd('vv','Send available quoted media to your own DM or retrieve your latest sent view-once media','.vv (reply to media) | .vv dm (Message Yourself)',(ctx,args)=>forwardAvailableMedia(ctx,args)),
+  cmd('vv','Send available quoted media to your own DM','.vv (reply to media)',(ctx,args)=>forwardAvailableMedia(ctx,args)),
   cmd('sticker','Convert a replied image or short video into a WhatsApp sticker','.sticker (reply to image/video)',async(ctx)=>{
     const media=quotedMedia(ctx);if(!media||!['image','video'].includes(media.type))return {ok:false,message:'Reply to an image or video with .sticker. Animated stickers need FFmpeg installed on the host.'};
     const input=await getBuffer(media,ctx.config.maxMediaBytes);const out=await temp(ctx,'webp');
@@ -115,4 +106,4 @@ module.exports=[
   cmd('audioconvert','Convert replied audio to MP3 with FFmpeg','.audioconvert (reply to audio)',async(ctx)=>{const media=quotedMedia(ctx);if(media?.type!=='audio')return {ok:false,message:'Reply to an audio message with .audioconvert.'};const b=await getBuffer(media,ctx.config.maxMediaBytes),src=await temp(ctx,'input'),out=await temp(ctx,'mp3');try{fs.writeFileSync(src,b,{mode:0o600});await ffmpeg(['-y','-i',src,'-vn','-codec:a','libmp3lame','-q:a','4',out]);await ctx.sock.sendMessage(ctx.jid,{audio:{url:out},mimetype:'audio/mpeg',fileName:'converted.mp3'},{quoted:ctx.message});return {ok:true,sent:true};}finally{fs.rmSync(src,{force:true});fs.rmSync(out,{force:true});}})
 ];
 
-module.exports.mediaHelpers={quotedMedia,getBuffer,imageToSticker,stickerToImage,availableMedia,availableQuotedMedia,forwardAvailableMedia};
+module.exports.mediaHelpers={quotedMedia,getBuffer,imageToSticker,stickerToImage,availableQuotedMedia,forwardAvailableMedia};
