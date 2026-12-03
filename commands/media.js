@@ -103,6 +103,34 @@ module.exports=[
   cmd('movie','Find movie details from TMDB (metadata only)','.movie title',async(ctx,args)=>{if(!ctx.config.tmdbApiKey)return {ok:false,message:'Movie search needs optional TMDB_API_KEY. TMDB provides metadata, not movie downloads.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .movie movie title'};const u=new URL('https://api.themoviedb.org/3/search/movie');u.search=new URLSearchParams({api_key:ctx.config.tmdbApiKey,query:q});const r=await fetch(u);if(!r.ok)throw new Error('TMDB request failed');const d=await r.json(),m=d.results?.[0];return {ok:true,message:m?`🎬 *${m.title}* (${(m.release_date||'').slice(0,4)||'year unknown'})\n⭐ ${m.vote_average||'—'}/10\n${m.overview||'No overview available.'}\n\nTMDB supplies movie information, not downloadable movie files.`:'No movie result found.'};}),
   cmd('music','Search for a song/artist using Genius (metadata/page links only)','.music song or artist',async(ctx,args)=>{if(!ctx.config.geniusToken)return {ok:false,message:'Music search needs optional GENIUS_ACCESS_TOKEN. This finds song pages; it does not download music.'};const q=args.join(' ');if(!q)return {ok:false,message:'Usage: .music song or artist'};const r=await fetch(`https://api.genius.com/search?q=${encodeURIComponent(q)}`,{headers:{Authorization:`Bearer ${ctx.config.geniusToken}`}});if(!r.ok)throw new Error('Genius request failed');const d=await r.json(),h=d.response?.hits?.[0]?.result;return {ok:true,message:h?`🎵 *${h.title}* — ${h.primary_artist.name}\n${h.url}\n\nThis is a song information page, not an MP3 download.`:'No song page found.'};}),
   cmd('identify','Identify a song from replied audio using AudD','.identify (reply to audio)',async ctx=>{if(!ctx.config.auddToken)return {ok:false,message:'Song identification needs optional AUDD_API_TOKEN.'};const media=quotedMedia(ctx);if(media?.type!=='audio')return {ok:false,message:'Reply to an audio clip with .identify.'};const bytes=await getBuffer(media,ctx.config.maxMediaBytes);return identifySong(ctx.config.auddToken,bytes,media.message.mimetype||'audio/ogg');}),
+  cmd('toaudio','Extract the audio track from a replied video and send it as MP3','.toaudio (reply to video)',async(ctx)=>{
+    const media=quotedMedia(ctx);
+    if(media?.type!=='video')return {ok:false,message:'Reply directly to a video with .toaudio.'};
+    let src,out,status;
+    try{
+      const bytes=await getBuffer(media,ctx.config.maxMediaBytes);
+      src=await temp(ctx,'video');
+      out=await temp(ctx,'mp3');
+      fs.writeFileSync(src,bytes,{mode:0o600});
+      status=await ctx.sock.sendMessage(ctx.jid,{text:'🎧 Extracting audio from your video…'},{quoted:ctx.message});
+      await ffmpeg(['-nostdin','-hide_banner','-loglevel','error','-y','-threads','1','-i',src,'-map','0:a:0','-vn','-sn','-dn','-codec:a','libmp3lame','-q:a','4','-id3v2_version','3','-f','mp3',out],120000);
+      const stat=fs.statSync(out);
+      if(!stat.size)return {ok:false,message:'This video does not contain an audio track.'};
+      await ctx.sock.sendMessage(ctx.jid,{audio:{url:out},mimetype:'audio/mpeg',fileName:'raymon-audio.mp3'},{quoted:ctx.message});
+      return {ok:true,sent:true};
+    }catch(error){
+      const detail=String(error?.message||'');
+      ctx.logger?.warn?.({code:error.code||'TOAUDIO_FAILED'},'Video-to-audio conversion failed');
+      if(error.code==='FFMPEG_MISSING')return {ok:false,message:'Audio extraction needs FFmpeg installed on the bot host.'};
+      if(/matches no streams|does not contain any stream|output file is empty|Stream map.*matches no streams/i.test(detail))return {ok:false,message:'This video does not contain an audio track.'};
+      if(/timed out|SIGKILL/i.test(detail))return {ok:false,message:'Audio extraction took too long. Try a shorter video.'};
+      if(error.safeCode==='MEDIA_TOO_LARGE'||/exceeds the configured 50 MB limit/i.test(detail))return {ok:false,message:'That video is larger than the 50 MB media limit.'};
+      return {ok:false,message:'I could not convert that video. Please try another video.'};
+    }finally{
+      if(src)fs.rmSync(src,{force:true});
+      if(out)fs.rmSync(out,{force:true});
+    }
+  }),
   cmd('audioconvert','Convert replied audio to MP3 with FFmpeg','.audioconvert (reply to audio)',async(ctx)=>{const media=quotedMedia(ctx);if(media?.type!=='audio')return {ok:false,message:'Reply to an audio message with .audioconvert.'};const b=await getBuffer(media,ctx.config.maxMediaBytes),src=await temp(ctx,'input'),out=await temp(ctx,'mp3');try{fs.writeFileSync(src,b,{mode:0o600});await ffmpeg(['-y','-i',src,'-vn','-codec:a','libmp3lame','-q:a','4',out]);await ctx.sock.sendMessage(ctx.jid,{audio:{url:out},mimetype:'audio/mpeg',fileName:'converted.mp3'},{quoted:ctx.message});return {ok:true,sent:true};}finally{fs.rmSync(src,{force:true});fs.rmSync(out,{force:true});}})
 ];
 
