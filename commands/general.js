@@ -8,7 +8,7 @@ async function menuText(ctx,args=[]){
   const owner=isOwner(ctx),mainOwner=isMainOwner(ctx);
   const groupAdmin=!!(ctx.isGroup&&ctx.isGroupAdmin&&await ctx.isGroupAdmin(ctx.sender,ctx.jid));
   const all=[...commandMap.values()].filter(c=>
-    !c.hidden&&(!c.mainOwnerOnly||mainOwner)&&(!c.ownerOnly||owner)
+    !c.hidden&&(!c.mainOwnerOnly||mainOwner)&&(!c.ownerOnly||owner)&&(!c.vipOnly||ctx.isVip===true)
   );
   const allowed=all.filter(c=>!c.adminOnly||groupAdmin);
   const grouped=new Map();
