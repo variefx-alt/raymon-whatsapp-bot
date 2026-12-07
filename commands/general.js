@@ -5,32 +5,49 @@ const cmd = (name, description, usage, execute, extra={}) => ({ name, descriptio
 async function menuText(ctx,args=[]){
   const {commandMap,isOwner,isMainOwner}=require('../lib/commands');
   const prefix=ctx.prefix||ctx.config?.prefix||'.';
-  const all=[...commandMap.values()].filter(c=>!c.hidden&&(!c.mainOwnerOnly||isMainOwner(ctx))&&(!c.ownerOnly||isOwner(ctx)));
+  const owner=isOwner(ctx),mainOwner=isMainOwner(ctx);
   const groupAdmin=!!(ctx.isGroup&&ctx.isGroupAdmin&&await ctx.isGroupAdmin(ctx.sender,ctx.jid));
+  const all=[...commandMap.values()].filter(c=>
+    !c.hidden&&(!c.mainOwnerOnly||mainOwner)&&(!c.ownerOnly||owner)
+  );
   const allowed=all.filter(c=>!c.adminOnly||groupAdmin);
-  const groups=new Map();
-  for(const c of allowed){if(!groups.has(c.category))groups.set(c.category,[]);groups.get(c.category).push(c);}
+  const grouped=new Map();
+  for(const command of allowed){
+    const category=command.vipOnly?'VIP commands':command.adminOnly?'Admin commands':command.category||'Other commands';
+    if(!grouped.has(category))grouped.set(category,[]);
+    grouped.get(category).push(command);
+  }
+  const categories=[...grouped.keys()];
   const action=String(args[0]||'').toLowerCase();
-  const categoryNames=[...groups.keys()];
   const pageSize=7;
-  const footer=`Use ${prefix}menu search <word> to find a command. Open a category with its number. Use ${prefix}menu <number> <page> for more.`;
+  const usage=c=>String(c.usage||prefix+c.name).replace(/(^|[\\s(])\\.(?=[a-z])/gi,(_,before)=>before+prefix);
+  const footer=`Search: ${prefix}menu search <word> • Open a category with its number`;
   if(action==='search'){
     const query=args.slice(1).join(' ').trim().toLowerCase();
-    if(!query)return `*RAYMON BOT • COMMAND SEARCH*\nType ${prefix}menu search <word>.\n\n${footer}`;
+    if(!query)return `*RAYMON BOT • COMMAND SEARCH*\\nUse ${prefix}menu search <word> to find a command.`;
     const matches=allowed.filter(c=>[c.name,c.description,c.category,c.usage].join(' ').toLowerCase().includes(query));
-    if(!matches.length)return `*SEARCH RESULTS*\nNo matching commands for “${query}”.\nTry another keyword.`;
-    return `*RAYMON BOT • SEARCH RESULTS*\nFound ${matches.length} command(s) for “${query}”.\n\n${matches.map((c,i)=>`${i+1}. *${prefix}${c.name}* — ${c.description}\n   Usage: ${c.usage.replace(/^\./,prefix)}`).join('\n\n')}\n\n${footer}`;
+    if(!matches.length)return `*SEARCH RESULTS*\\nNo commands matched “${query}”. Try another keyword.`;
+    return `*RAYMON BOT • SEARCH RESULTS*\\nFound ${matches.length} command(s) for “${query}”.\\n\\n${matches.map((c,i)=>`${i+1}. *${prefix}${c.name}* — ${c.description}\\n   Usage: ${usage(c)}`).join('\\n\\n')}\\n\\n${footer}`;
   }
-  if(action==='next'||action==='prev'||/^\d+$/.test(action)){
-    const index=action==='next'?Number(args[1]||1)-1:action==='prev'?Number(args[1]||1)-1:Number(action)-1;
-    const category=categoryNames[index];
-    if(!category)return `*MENU NAVIGATION*\nChoose a category number from 1 to ${categoryNames.length}.\n\n${categoryNames.map((name,i)=>`${i+1}. ${name}`).join('\n')}`;
-    const requestedPage=action==='next'?Number(args[2]||1)+1:action==='prev'?Math.max(1,Number(args[2]||2)-1):Number(args[1]||1);
-    const page=Math.max(1,requestedPage||1),items=groups.get(category),pages=Math.max(1,Math.ceil(items.length/pageSize));
+  let categoryIndex=-1,page=1;
+  if(/^\\d+$/.test(action)){categoryIndex=Number(action)-1;page=Math.max(1,Number(args[1]||1));}
+  else if(action==='next'||action==='prev'){
+    categoryIndex=Number(args[1]||0)-1;
+    const current=Math.max(1,Number(args[2]||1));
+    page=action==='next'?current+1:Math.max(1,current-1);
+  }
+  if(categoryIndex>=0){
+    const category=categories[categoryIndex];
+    if(!category)return `*MENU NAVIGATION*\\nChoose a category number from 1 to ${categories.length}.\\n\\n${categories.map((name,i)=>`${i+1}. ${name}`).join('\\n')}`;
+    const items=grouped.get(category),pages=Math.max(1,Math.ceil(items.length/pageSize));
+    page=Math.min(page,pages);
     const slice=items.slice((page-1)*pageSize,page*pageSize);
-    return `*RAYMON BOT • ${category.toUpperCase()}*\nPage ${Math.min(page,pages)} of ${pages}\n\n${slice.map((c,i)=>`${(page-1)*pageSize+i+1}. *${prefix}${c.name}*\n   ${c.description}\n   Example: ${c.usage.replace(/^\./,prefix)}`).join('\n\n')}\n\n${page>1?`Previous: ${prefix}menu prev ${index+1} ${page}\n`:''}${page<pages?`Next: ${prefix}menu next ${index+1} ${page}\n`:''}${footer}`;
+    return `*RAYMON BOT • ${category.toUpperCase()}*\\nPage ${page} of ${pages}\\n\\n${slice.map((c,i)=>`${(page-1)*pageSize+i+1}. *${prefix}${c.name}*\\n   ${c.description}\\n   Example: ${usage(c)}`).join('\\n\\n')}\\n\\n${page>1?`Previous: ${prefix}menu prev ${categoryIndex+1} ${page}\\n`:''}${page<pages?`Next: ${prefix}menu next ${categoryIndex+1} ${page}\\n`:''}${footer}`;
   }
-  return `╭━━━ *RAYMON BOT* ━━━╮\n┃  *COMMAND DIRECTORY*\n╰━━━━━━━━━━━━━━━━━━╯\n\nChoose a category:\n\n${categoryNames.map((name,i)=>`${String(i+1).padStart(2,'0')}  •  *${name}*  (${groups.get(name).length})`).join('\n')}\n\n*VIP COMMANDS*\nNo VIP-only commands are currently registered.\n\n*ADMIN COMMANDS*\n${groupAdmin?'Group-admin commands are included under their categories.':'No global Admin-role commands are currently registered.'}\n\n*SEARCH*\n${prefix}menu search <word>\n\n${footer}`;
+  const categoryLines=categories.length?categories.map((name,i)=>`${String(i+1).padStart(2,'0')}  •  *${name}*  (${grouped.get(name).length})`).join('\\n'):'No commands are currently available.';
+  const vipCount=grouped.get('VIP commands')?.length||0;
+  const adminCount=grouped.get('Admin commands')?.length||0;
+  return `╭━━━ *RAYMON BOT* ━━━╮\\n┃  *COMMAND DIRECTORY*\\n╰━━━━━━━━━━━━━━━━━━╯\\n\\nChoose a category:\\n\\n${categoryLines}\\n\\n*VIP COMMANDS*\\n${vipCount? `Included above (${vipCount} registered command(s)).`:'No VIP-only commands are currently registered.'}\\n\\n*ADMIN COMMANDS*\\n${adminCount? `Included above (${adminCount} registered command(s)).`:groupAdmin?'No group-admin commands are currently registered.':'Admin-only commands appear when you are a group admin.'}\\n\\n*SEARCH*\\n${prefix}menu search <word>\\n\\n${footer}`;
 }
 
 module.exports = [
