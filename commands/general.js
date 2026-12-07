@@ -7,7 +7,7 @@ module.exports = [
     const {helpText}=require('../lib/commands');
     const prefix=ctx.prefix||ctx.config?.prefix||'.';
     const caption=[
-      '*${ctx.config?.name||'RAYMON BOT'} — COMMAND MENU*',
+      `*${ctx.config?.name||'RAYMON BOT'} — COMMAND MENU*`,
       helpText('',{...ctx,prefix}),
       `Use ${prefix}help <command> for details.`
     ].join('\n\n');
