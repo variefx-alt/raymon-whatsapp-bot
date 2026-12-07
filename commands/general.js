@@ -7,7 +7,7 @@ module.exports = [
     const {helpText}=require('../lib/commands');
     const prefix=ctx.prefix||ctx.config?.prefix||'.';
     const caption=[
-      '*RAYMON BOT — COMMAND MENU*',
+      '*${ctx.config?.name||'RAYMON BOT'} — COMMAND MENU*',
       helpText('',{...ctx,prefix}),
       `Use ${prefix}help <command> for details.`
     ].join('\n\n');
@@ -16,7 +16,7 @@ module.exports = [
   }),
   cmd('help','Show command usage and permission notes','.help [command or category]', async (ctx,args) => {
     const {helpText}=require('../lib/commands');
-    return {ok:true,message:`*RAYMON BOT HELP*\n\n${helpText(args.join(' '),ctx)||'No commands found in that category.'}`};
+    return {ok:true,message:`*${ctx.config?.name||'RAYMON BOT'} HELP*\n\n${helpText(args.join(' '),ctx)||'No commands found in that category.'}`};
   }),
   cmd('prefix','Show or change your personal command prefix','.prefix [new prefix]',async(ctx,args)=>{
     const prefix=getPrefix(ctx.db,ctx.config,ctx.sender,ctx.senderNumber);
