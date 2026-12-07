@@ -1,21 +1,9 @@
 const {sendList}=require('../lib/presentation');
 const {validPrefix,getPrefix,setPrefix}=require('../lib/prefix');
-const {commandMap,isOwner,isMainOwner}=require('../lib/commands');
 const cmd = (name, description, usage, execute, extra={}) => ({ name, description, usage, category:'General', execute, ...extra });
 
-function visibleCommands(ctx){
-  return [...commandMap.values()].filter(command=>{
-    if(command.hidden)return false;
-    if(command.mainOwnerOnly&&!isMainOwner(ctx))return false;
-    if(command.ownerOnly&&!isOwner(ctx))return false;
-    if(command.adminOnly){
-      if(!ctx.isGroup)return false;
-      return false; // group-admin commands are added separately after an explicit admin check
-    }
-    return true;
-  });
-}
 async function menuText(ctx,args=[]){
+  const {commandMap,isOwner,isMainOwner}=require('../lib/commands');
   const prefix=ctx.prefix||ctx.config?.prefix||'.';
   const all=[...commandMap.values()].filter(c=>!c.hidden&&(!c.mainOwnerOnly||isMainOwner(ctx))&&(!c.ownerOnly||isOwner(ctx)));
   const groupAdmin=!!(ctx.isGroup&&ctx.isGroupAdmin&&await ctx.isGroupAdmin(ctx.sender,ctx.jid));
