@@ -8,7 +8,7 @@ const sharp=require('sharp');
 const {downloadContentFromMessage}=require('@whiskeysockets/baileys');
 
 const MB=1024*1024,MAX_IMAGE=12*MB,MAX_VIDEO=35*MB,MAX_BATCH=5,MAX_BATCH_BYTES=30*MB;
-const jobs=new Map(),batches=new Map();
+const jobs=new Map(),batches=new Map(),downloadHistory=new Map();
 const cmd=(name,description,usage,execute)=>({name,description,usage,category:'Media tools',prefixOnly:true,v2Only:true,execute});
 const fail=message=>({ok:false,message});
 const who=ctx=>String(ctx.senderNumber||ctx.sender||ctx.senderJid||ctx.jid||'unknown');
@@ -51,6 +51,16 @@ function run(program,args,timeout=45000){
   child.stderr.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-600);});
   child.once('error',error=>reject(error.code==='ENOENT'?Error(program+' is not installed on this host.'):error));
   child.once('close',code=>code===0?resolve():reject(Error(program+' failed: '+stderr)));
+ });
+}
+function runCapture(program,args,timeout=60000){
+ return new Promise((resolve,reject)=>{
+  const child=spawn(program,args,{stdio:['ignore','pipe','pipe'],timeout,killSignal:'SIGKILL'});
+  let stdout='',stderr='',overflow=false;
+  child.stdout.on('data',chunk=>{stdout+=chunk.toString();if(stdout.length>2*1024*1024){overflow=true;child.kill('SIGKILL');}});
+  child.stderr.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-1200);});
+  child.once('error',error=>reject(error.code==='ENOENT'?Error(program+' is not installed on this host.'):error));
+  child.once('close',code=>code===0&&!overflow?resolve(stdout.trim()):reject(Error(overflow?'Downloader metadata was too large.':program+' failed: '+stderr.slice(-700))));
  });
 }
 async function send(ctx,payload){
@@ -120,6 +130,50 @@ function commandSuggestions(type){
  document:['.mediainfo — inspect document details']})[type]||['.mediainfo — inspect the file'];
 }
 module.exports=[
+ cmd('download','Download public TikTok videos and supported public Instagram posts',',download <TikTok or Instagram URL> [low|medium|high]',async(ctx,args)=>{
+  const action=String(args[0]||'').toLowerCase(),key=who(ctx);
+  if(action==='history'){
+   const history=downloadHistory.get(key)||[];
+   return {ok:true,message:history.length?'Recent downloads:\n'+history.slice(-5).reverse().map((x,i)=>(i+1)+'. '+x.platform+' — '+x.title).join('\n'):'No downloads in this chat yet.'};
+  }
+  const preview=action==='preview',raw=preview?args[1]:args[0],quality=preview?'medium':String(args[1]||'medium').toLowerCase();
+  if(!raw)return fail('Usage: ,download <public TikTok or Instagram URL> [low|medium|high], or ,download preview <URL>.');
+  const detected=detectLink(raw);if(!detected)return fail('Only public TikTok and Instagram links are supported.');
+  if(!preview&&!['low','medium','high'].includes(quality))return fail('Choose low, medium or high quality.');
+  if(jobs.has(key))return fail('A media job is already running for you. Wait for it to finish.');
+  jobs.set(key,true);
+  const base=path.resolve(ctx.config.tempDir||path.join(process.cwd(),'tmp'));
+  const dir=await fs.mkdtemp(path.join(base,'v2-download-'));
+  try{
+   if(preview){
+    const rawInfo=await runCapture('yt-dlp',['--no-warnings','--no-progress','--skip-download','--dump-single-json','--no-playlist',detected.url],45000);
+    const info=JSON.parse(rawInfo);
+    return {ok:true,message:'Preview • '+detected.platform+'\nTitle: '+safePrompt(info.title||'Untitled',160)+'\nDuration: '+(Number.isFinite(info.duration)?Math.round(info.duration)+' seconds':'not provided')+'\nFormat: '+safePrompt(info.ext||'provider selected',24)+'\n\nUse ,download '+detected.url+' '+quality+' to download.'};
+   }
+   const output=path.join(dir,'%(id)s.%(ext)s');
+   const format=quality==='low'?'worst[ext=mp4]/worst':quality==='high'?'best[height<=1080]/best':'best[height<=720]/best';
+   await run('yt-dlp',['--no-warnings','--no-progress','--no-playlist','--no-part','--no-mtime','--max-filesize','35M','--socket-timeout','20','--retries','1','--format',format,'--output',output,detected.url],90000);
+   const names=await fs.readdir(dir);
+   const file=names.find(name=>/\.(mp4|m4v|mov|jpg|jpeg|png|webp)$/i.test(name));
+   if(!file)return fail('No supported public media file was returned. The post may require login or may be unavailable.');
+   const full=path.join(dir,file),stat=await fs.stat(full);
+   if(!stat.isFile()||stat.size>MAX_VIDEO)return fail('The downloaded file exceeds the supported size limit.');
+   const bytes=await fs.readFile(full),ext=path.extname(file).toLowerCase();
+   const title=detected.platform+' media';
+   const payload=['.jpg','.jpeg','.png','.webp'].includes(ext)
+    ?{image:bytes,caption:'Downloaded public Instagram media'}
+    :{video:bytes,mimetype:'video/mp4',caption:'Downloaded public '+detected.platform+' media'};
+   await ctx.sock.sendMessage(ctx.jid,payload,{quoted:ctx.message});
+   const history=downloadHistory.get(key)||[];history.push({platform:detected.platform,title,url:detected.url,at:Date.now()});downloadHistory.set(key,history.slice(-10));
+   return {ok:true,sent:true};
+  }catch(error){
+   const message=String(error.message||'');
+   if(/not installed/.test(message))return fail('The downloader is not installed on this host yet.');
+   if(/login|required|private|403|429|sign in/i.test(message))return fail('This post is not publicly downloadable right now. I cannot bypass login or private-account restrictions.');
+   return fail('The public post could not be downloaded. Check the link and try again later.');
+  }finally{jobs.delete(key);await fs.rm(dir,{recursive:true,force:true});}
+ }),
+
  cmd('media','Detect replied media and suggest useful operations',',media (reply to a file)',async(ctx)=>{
   const item=quoted(ctx);if(!item)return fail('Reply to an image, video, audio, sticker or document with ,media.');
   const size=Number(item.message.fileLength)||0;
@@ -219,5 +273,5 @@ module.exports=[
   }
   return fail('Use ,batch add (reply to each image), ,batch run webp|jpg|png|compress, or ,batch clear.');
  }),
- cmd('mediahelp','Show RAYMON V2 media commands',',mediahelp',async()=>({ok:true,message:'*RAYMON V2 MEDIA STUDIO*\n,media — detect media and suggest tools\n,mediainfo — basic file information\n,describe — describe a photo with Groq vision\n,caption — caption ideas\n,convert — convert image/audio/video formats\n,compress — reduce image/video size\n,background — replace a photo background\n,edit — edit a photo with natural language\n,imagine — generate an image from text\n,batch add — collect replied images\n,batch run webp|jpg|png|compress — process the batch\n,batch clear — discard the batch\n\nAI image tools require FAL_KEY. Image understanding uses the deployment Groq key. Video/audio conversion requires FFmpeg.'}))
+ cmd('mediahelp','Show RAYMON V2 media commands',',mediahelp',async()=>({ok:true,message:'*RAYMON V2 MEDIA STUDIO*\n,media — detect media and suggest tools\n,mediainfo — basic file information\n,describe — describe a photo with Groq vision\n,caption — caption ideas\n,convert — convert image/audio/video formats\n,compress — reduce image/video size\n,background — replace a photo background\n,edit — edit a photo with natural language\n,imagine — generate an image from text\n,batch add — collect replied images\n,batch run webp|jpg|png|compress — process the batch\n,batch clear — discard the batch\n,download — public TikTok / Instagram media\n,download preview — inspect a supported post\n,download history — recent downloads\n\nAI image tools require FAL_KEY. Image understanding uses the deployment Groq key. Video/audio conversion requires FFmpeg.'}))
 ];
