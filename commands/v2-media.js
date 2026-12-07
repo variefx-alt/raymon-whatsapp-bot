@@ -76,7 +76,7 @@ async function falImage(ctx,model,input,prompt,usageKind){
  const key=process.env.FAL_KEY||process.env.FAL_API_KEY;
  if(!key)throw Error('AI image tools are not enabled yet. The Founder must configure FAL_KEY on the bot runtime.');
  const dataUri='data:image/jpeg;base64,'+(await sharp(input,{limitInputPixels:40_000_000}).rotate().jpeg({quality:88}).toBuffer()).toString('base64');
- const response=await fetch('https://fal.run/'+model,{method:'POST',headers:{Authorization:'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({image_url:dataUri,prompt, num_images:1,output_format:'jpeg',enable_safety_checker:true}),signal:AbortSignal.timeout(90000)});
+ const response=await fetch('https://fal.run/'+model,{method:'POST',headers:{Authorization:'Key '+key,'Content-Type':'application/json'},body:JSON.stringify(model==='fal-ai/bria/background/replace'?{image_url:dataUri,bg_prompt:prompt,refine_prompt:true,fast:true,num_images:1}:{image_url:dataUri,prompt,num_images:1,output_format:'jpeg',enable_safety_checker:true}),signal:AbortSignal.timeout(90000)});
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(result.detail||result.error||'Image provider request failed ('+response.status+').');
  const item=result.images?.[0]||result.image;
@@ -148,10 +148,10 @@ module.exports=[
   const source=await temp(ctx,item.type==='video'?'mp4':'audio'),target=await temp(ctx,format);
   try{
    await fs.writeFile(source,input,{mode:0o600});
-   const args=['-nostdin','-y','-threads','1','-i',source,'-map','0:a:0?','-vn'];
-   if(format==='mp4'){args.splice(args.length,0,'-map','0:v:0?','-c:v','libx264','-preset','veryfast','-crf','28','-c:a','aac','-b:a','96k');}
-   else if(format==='mp3')args.push('-c:a','libmp3lame','-b:a','128k');
-   else args.push('-c:a','libopus','-b:a','96k');
+   const args=['-nostdin','-y','-threads','1','-i',source];
+   if(format==='mp4')args.push('-map','0:v:0?','-map','0:a:0?','-c:v','libx264','-preset','veryfast','-crf','28','-c:a','aac','-b:a','96k');
+   else if(format==='mp3')args.push('-map','0:a:0','-vn','-c:a','libmp3lame','-b:a','128k');
+   else args.push('-map','0:a:0','-vn','-c:a','libopus','-b:a','96k');
    args.push(target);await run('ffmpeg',args,60000);
    const output=await fs.readFile(target);if(output.length>MAX_VIDEO)throw Error('Converted file is too large to send.');
    return send(ctx,{document:output,mimetype:format==='mp4'?'video/mp4':format==='mp3'?'audio/mpeg':'audio/ogg',fileName:'raymon-converted.'+format,caption:'Converted by RAYMON V2'});
