@@ -191,6 +191,7 @@ module.exports=[
   if(!['low','medium','high'].includes(quality)||!['video','audio'].includes(format))return fail('Choose quality low, medium or high, and format video or audio.');
   const queue=downloadQueues.get(key)||[];
   if(queue.length>=3)return fail('Your download queue is full (maximum three waiting jobs).');
+  const queuedPosition=queue.length+1;
   queue.push({ctx,detected,quality,format});downloadQueues.set(key,queue);
   if(!downloadWorkers.has(key)){
    const worker=(async()=>{
@@ -202,7 +203,7 @@ module.exports=[
    })().finally(()=>{downloadWorkers.delete(key);if(!(downloadQueues.get(key)||[]).length)downloadQueues.delete(key);});
    downloadWorkers.set(key,worker);
   }
-  return {ok:true,message:'Added to your download queue (#'+queue.length+'). Quality: '+quality+' • Format: '+format+'.'};
+  return {ok:true,message:'Added to your download queue (#'+queuedPosition+'). Quality: '+quality+' • Format: '+format+'.'};
  }),
  cmd('mediahelp','Show RAYMON V2 media commands',',mediahelp',async()=>({ok:true,message:'*RAYMON V2 MEDIA STUDIO*\n,media — detect media and suggest tools\n,mediainfo — basic file information\n,describe — describe a photo with Groq vision\n,caption — caption ideas\n,convert — convert image/audio/video formats\n,compress — reduce image/video size\n,background — replace a photo background\n,edit — edit a photo with natural language\n,imagine — generate an image from text\n,batch add — collect replied images\n,batch run webp|jpg|png|compress — process the batch\n,batch clear — discard the batch\n,download — public TikTok / Instagram media\n,download preview — inspect a supported post\n,download history — recent downloads\n\nAI image tools require FAL_KEY. Image understanding uses the deployment Groq key. Video/audio conversion requires FFmpeg.'}))
 ];
