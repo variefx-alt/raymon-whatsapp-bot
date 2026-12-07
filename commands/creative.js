@@ -165,13 +165,13 @@ module.exports = function creativeCommands({ quotedMedia, getBuffer, ffmpeg, tem
     cmd('caption', 'Get three captions based on a replied photo', '.caption [clean|funny|cold|naija]', async (ctx, args) => {
       const style = captionStyles.get(args[0]?.toLowerCase() || 'clean');
       if (args.length > 1 || !style) return fail('Use ' + prefix(ctx) + 'caption clean, funny, cold, or naija.');
-      if (!ctx.ai?.available) return fail('Photo captions need GEMINI_API_KEY on the bot host.');
+      if (!ctx.ai?.available) return fail('Photo captions need a configured AI vision model.');
       return mediaJob(ctx, ['image'], 'Reply to a photo to get caption ideas.', Math.min(pictureLimit, ctx.config.maxMediaBytes || pictureLimit), async input => {
         const image = await openPhoto(input)
           .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#ffffff' }).jpeg({ quality: 80 }).toBuffer();
         let captions;
         try { captions = await ctx.ai.captionImage(image, style); }
-        catch { return fail('Gemini could not generate captions for this photo. Try again in a moment.'); }
+        catch { return fail('The AI vision model could not generate captions for this photo. Try again in a moment.'); }
         return { ok: true, list: true, message: captions.map((line, index) => (index + 1) + '. ' + line).join('\n') };
       });
     }),
